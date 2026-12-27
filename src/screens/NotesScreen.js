@@ -41,6 +41,11 @@ import {
   normalizeAudioMetering,
   requestSpeechPermissions,
 } from '../services/voiceEngine';
+import {
+  VOICE_MIC_PROFILES,
+  VOICE_TRANSLATE_TARGETS,
+  translateTranscriptChunk,
+} from '../services/voiceTranslationService';
 
 const BAR_WEIGHTS = [0.45, 0.8, 1, 0.72, 0.5];
 const HEARING_THRESHOLD = 0.16;
@@ -116,6 +121,8 @@ export default function NotesScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const {
     theme,
+    settings,
+    saveSettingValue,
     voiceNotes,
     addVoiceNotePage,
     editVoiceNotePage,
@@ -130,7 +137,13 @@ export default function NotesScreen({ navigation }) {
   const [liveInterimText, setLiveInterimText] = useState('');
   const [mode, setMode] = useState('FULL'); // 'FULL' | 'HINTS'
   const [voiceLang, setVoiceLang] = useState('auto'); // Default: Auto (Any Language)
+  const [translateTarget, setTranslateTarget] = useState(settings?.voice_translate_target || 'none');
+  const [keepBothLangs, setKeepBothLangs] = useState(settings?.voice_keep_both === '1');
+  const [micProfile, setMicProfile] = useState(settings?.voice_mic_profile || 'auto');
+  const [autoOpenMic, setAutoOpenMic] = useState(settings?.voice_auto_open_mic === '1');
+  const [isTranslating, setIsTranslating] = useState(false);
   const [detectedLang, setDetectedLang] = useState('');
+  const [activeRouteLabel, setActiveRouteLabel] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [statusNotice, setStatusNotice] = useState('');
@@ -147,10 +160,14 @@ export default function NotesScreen({ navigation }) {
   }
 
   const didAutoInitRef = useRef(false);
+  const didAutoStartRef = useRef(false);
   const modeRef = useRef(mode);
   const activeNoteRef = useRef(activeNote);
   const draftTitleRef = useRef(draftTitle);
   const committedRef = useRef('');
+  const translateTargetRef = useRef(translateTarget);
+  const keepBothRef = useRef(keepBothLangs);
+  const detectedLangRef = useRef(detectedLang);
   const meteringActiveRef = useRef(false);
   const noticeTimerRef = useRef(null);
 
@@ -158,6 +175,9 @@ export default function NotesScreen({ navigation }) {
   activeNoteRef.current = activeNote;
   draftTitleRef.current = draftTitle;
   committedRef.current = committedText;
+  translateTargetRef.current = translateTarget;
+  keepBothRef.current = keepBothLangs;
+  detectedLangRef.current = detectedLang;
 
   // Real microphone metering fallback for Expo Go
   const audioRecorder = useAudioRecorder({
@@ -224,9 +244,30 @@ export default function NotesScreen({ navigation }) {
       onInterim: (transcript) => {
         setLiveInterimText(transcript);
       },
-      onFinal: (finalTranscript) => {
+      onFinal: async (finalTranscript) => {
+        let finalOut = finalTranscript;
+        const dst = translateTargetRef.current;
+        if (dst && dst !== 'none') {
+          setIsTranslating(true);
+          try {
+            const tr = await translateTranscriptChunk({
+              text: finalTranscript,
+              targetLang: dst,
+              detectedLocaleHint: detectedLangRef.current,
+            });
+            if (tr?.ok && !tr?.skipped && tr.translatedText) {
+              finalOut = keepBothRef.current
+                ? `${finalTranscript} → ${tr.translatedText}`
+                : tr.translatedText;
+            } else if (tr?.offline) {
+              showNotice('Offline — kept original spoken text');
+            }
+          } finally {
+            setIsTranslating(false);
+          }
+        }
         const prev = committedRef.current;
-        const merged = commitFinalChunk(prev, finalTranscript, modeRef.current);
+        const merged = commitFinalChunk(prev, finalOut, modeRef.current);
         setUndoStack((s) => [...s.slice(-29), prev]);
         setRedoStack([]);
         setCommittedText(merged);
@@ -306,8 +347,11 @@ export default function NotesScreen({ navigation }) {
       }
       try {
         setDetectedLang('');
-        await controllerRef.current.start({ lang: voiceLang });
+        const res = await controllerRef.current.start({ lang: voiceLang, micProfile });
         setIsListening(true);
+        if (res?.route === 'bluetooth') setActiveRouteLabel('AirPods / BT Mic');
+        else if (res?.route === 'far_field') setActiveRouteLabel('Far-Field Call Mic');
+        else setActiveRouteLabel('');
       } catch (err) {
         setIsListening(false);
         showNotice(err?.message || 'Could not start speech recognition');
@@ -487,6 +531,44 @@ export default function NotesScreen({ navigation }) {
     }
   };
 
+  // Optional auto-open mic when user enables "Auto-Open Mic"
+  useEffect(() => {
+    if (!autoOpenMic || !nativeSpeechReady || didAutoStartRef.current || isListening) return;
+    didAutoStartRef.current = true;
+    const t = setTimeout(() => {
+      handleToggleMic();
+    }, 450);
+    return () => clearTimeout(t);
+  }, [autoOpenMic, nativeSpeechReady]);
+
+  const handleSelectTranslateTarget = (id) => {
+    setTranslateTarget(id);
+    saveSettingValue('voice_translate_target', id);
+    if (id !== 'none') {
+      const label = VOICE_TRANSLATE_TARGETS.find((t) => t.id === id)?.label || id;
+      showNotice(`Live output → ${label}`);
+    }
+  };
+
+  const handleSelectMicProfile = (id) => {
+    setMicProfile(id);
+    saveSettingValue('voice_mic_profile', id);
+    showNotice(`Mic profile: ${VOICE_MIC_PROFILES.find((m) => m.id === id)?.label || id}`);
+  };
+
+  const handleToggleAutoOpen = () => {
+    const next = !autoOpenMic;
+    setAutoOpenMic(next);
+    saveSettingValue('voice_auto_open_mic', next ? '1' : '0');
+    showNotice(next ? 'Auto-open Mic enabled' : 'Auto-open Mic off');
+  };
+
+  const handleToggleKeepBoth = () => {
+    const next = !keepBothLangs;
+    setKeepBothLangs(next);
+    saveSettingValue('voice_keep_both', next ? '1' : '0');
+  };
+
   const displayedContent = mergeCommittedAndInterim(committedText, liveInterimText);
   const isHearing = isListening && audioLevel >= HEARING_THRESHOLD;
   const statusDotColor = isHearing
@@ -634,11 +716,15 @@ export default function NotesScreen({ navigation }) {
                   </Text>
                 </View>
                 <Text style={{ fontSize: 10.5, color: theme.textMuted, marginTop: 2 }}>
-                  {isListening
-                    ? mode === 'HINTS'
-                      ? 'Extracting key hints as you speak'
-                      : 'Streaming directly into your note'
-                    : 'Speak or type directly into your note'}
+                  {isTranslating
+                    ? 'Translating spoken phrase...'
+                    : isListening
+                      ? activeRouteLabel
+                        ? `${activeRouteLabel} active · AEC/NS ON`
+                        : mode === 'HINTS'
+                          ? 'Extracting key hints as you speak'
+                          : 'Streaming directly into your note'
+                      : 'Speak or type directly into your note'}
                 </Text>
               </View>
 
@@ -683,6 +769,96 @@ export default function NotesScreen({ navigation }) {
                   </TouchableOpacity>
                 );
               })}
+            </View>
+
+            {/* Cross-Language Live Auto-Translate Output Script */}
+            <View style={{ marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: theme.accentBorderRecessed }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: theme.textMuted, letterSpacing: 0.4 }}>
+                  TRANSLATE OUTPUT SCRIPT (ON-DEMAND)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 5 }}>
+                  {translateTarget !== 'none' ? (
+                    <TouchableOpacity
+                      onPress={handleToggleKeepBoth}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        backgroundColor: keepBothLangs ? theme.accentSoft : theme.trackBg,
+                      }}
+                    >
+                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: keepBothLangs ? theme.accent : theme.textMuted }}>
+                        {keepBothLangs ? 'Keep Both' : 'Target Only'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={handleToggleAutoOpen}
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: autoOpenMic ? theme.accentSoft : theme.trackBg,
+                    }}
+                  >
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: autoOpenMic ? theme.accent : theme.textMuted }}>
+                      Auto-Open {autoOpenMic ? 'ON' : 'OFF'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {VOICE_TRANSLATE_TARGETS.map((tt) => {
+                    const active = translateTarget === tt.id;
+                    return (
+                      <TouchableOpacity
+                        key={tt.id}
+                        onPress={() => handleSelectTranslateTarget(tt.id)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 999,
+                          backgroundColor: active ? '#10B981' : theme.trackBg,
+                          borderWidth: 1,
+                          borderColor: active ? '#10B981' : theme.accentBorderRecessed,
+                        }}
+                      >
+                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: active ? '#FFFFFF' : theme.textMuted }}>
+                          {tt.short}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+
+              {/* Far-Field Room & AirPods / Bluetooth Mic Profile */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                <Ionicons name="headset-outline" size={13} color={theme.textMuted} />
+                {VOICE_MIC_PROFILES.map((mp) => {
+                  const active = micProfile === mp.id;
+                  return (
+                    <TouchableOpacity
+                      key={mp.id}
+                      onPress={() => handleSelectMicProfile(mp.id)}
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor: active ? theme.accentSoft : theme.trackBg,
+                        borderWidth: 1,
+                        borderColor: active ? theme.accent : theme.accentBorderRecessed,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: active ? theme.accent : theme.textMuted }}>
+                        {mp.short}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
           </NeuCard>
 

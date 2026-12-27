@@ -805,6 +805,29 @@ export async function pushDeveloperCredentialsToSheet(payload = {}) {
   }
 }
 
+export async function deleteDeveloperFromSheet(email) {
+  try {
+    await clearStaleCloudAuthToken();
+    const cfg = await getCloudConfig();
+    if (!isCloudSyncConfigured(cfg)) return { ok: false, skipped: true };
+    if (
+      cfg.mode !== CLOUD_MODES.GOOGLE_APPS_SCRIPT &&
+      !isGoogleAppsScriptUrl(cfg.endpointUrl)
+    ) {
+      return { ok: false, skipped: true };
+    }
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, skipped: true };
+    const { res, parsed } = await appsScriptPost(cfg.endpointUrl, {
+      action: 'delete_dev',
+      email: cleanEmail,
+    });
+    return { ok: Boolean(res.ok && parsed.ok) };
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'dev_delete_failed' };
+  }
+}
+
 /**
  * Pulls latest developer credentials (SHA-256 hashes only) when opening Developer Login.
  * Never runs on idle app launch (0 idle background data!).

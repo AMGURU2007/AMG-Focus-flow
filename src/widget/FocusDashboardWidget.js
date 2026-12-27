@@ -12,15 +12,12 @@ import {
   buildSmileyCompanionSvg,
   resolveModularWidgetPalette,
 } from '../services/widgetBlocksService';
-
-const STICKY_INK = {
-  '#FEF08A': '#422006',
-  '#BBF7D0': '#064E3B',
-  '#FBCFE8': '#831843',
-  '#BAE6FD': '#0C4A6E',
-  '#E9D5FF': '#4C1D95',
-  '#E7D3B3': '#451A03',
-};
+import { getPaperColorMeta } from './stickyPaperPresets';
+import {
+  DAILY_WIDGET_QUOTES,
+  DEFAULT_WIDGET_BLOCK_ORDER,
+  WIDGET_ICON_SHAPES,
+} from './widgetBridge';
 
 function formatTimerHMS(totalSec = 0) {
   const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -45,37 +42,81 @@ function formatTimerCompactMin(totalSec = 0) {
   return m > 0 ? `${h}h${m}m` : `${h}h`;
 }
 
-function buildProgressRingSvg({ ratio = 0, accent = '#FF5A36', trackBg = '#DCE2EC', size = 64, stroke = 6 }) {
+function buildProgressRingSvg({
+  ratio = 0,
+  accent = '#FF5A36',
+  trackBg = '#DCE2EC',
+  textColor = '#0F172A',
+  size = 56,
+  stroke = 6,
+}) {
   const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+  const pct = Math.round(clamped * 100);
   const r = (size - stroke) / 2;
   const cx = size / 2;
   const cy = size / 2;
   const circ = 2 * Math.PI * r;
   const dashOffset = circ * (1 - clamped);
   const cleanAcc = String(accent || '#FF5A36').slice(0, 7);
+  const cleanTrack = String(trackBg || '#DCE2EC');
+  const cleanInk = String(textColor || '#0F172A').slice(0, 7);
+  const labelSize = Math.round(size * 0.25);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${trackBg}" stroke-width="${stroke}" fill="none" />
+    <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${cleanTrack}" stroke-width="${stroke}" fill="none" />
     <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${cleanAcc}" stroke-width="${stroke}" stroke-linecap="round"
       stroke-dasharray="${circ.toFixed(2)} ${circ.toFixed(2)}"
       stroke-dashoffset="${dashOffset.toFixed(2)}"
       transform="rotate(-90 ${cx} ${cy})" fill="none" />
+    <text x="${cx}" y="${(cy + labelSize * 0.35).toFixed(1)}" text-anchor="middle"
+      font-family="sans-serif" font-size="${labelSize}" font-weight="bold" fill="${cleanInk}">${pct}%</text>
   </svg>`;
 }
 
-/**
- * Wraps the rendered widget card inside an `<OverlapWidget>` when `surfaceStyle === 'custom_photo'`
- * so the user's local gallery photo sits underneath the crisp 20%–85% Dark/Light legibility overlay
- * with a `1px` hairline border.
- */
+function resolveIconRadius(shape = 'squircle', sizePx = 44) {
+  if (shape === 'circle') return Math.round(sizePx / 2);
+  const found = WIDGET_ICON_SHAPES.find((s) => s.id === shape);
+  return found ? found.radius : 13;
+}
+
+function mergeProColors(basePalette, proColors = {}, fallbackAccent = '#FF5A36') {
+  const p = proColors && typeof proColors === 'object' ? proColors : {};
+  const pick = (k, fb) => (p[k] && String(p[k]).startsWith('#') ? String(p[k]) : fb);
+  const accent = pick('accent', fallbackAccent).slice(0, 7);
+  return {
+    bg: pick('bg', basePalette.bg),
+    cardBg: pick('cardBg', basePalette.cardBg),
+    recessedBg: pick('cardBg', basePalette.recessedBg),
+    accent,
+    textMain: pick('textMain', basePalette.textMain),
+    textMuted: pick('textMuted', basePalette.textMuted),
+    ringFill: pick('ringFill', accent),
+    ringTrack: pick('ringTrack', basePalette.ringTrack),
+    graphBar: pick('graphBar', accent),
+    border: pick('border', basePalette.border),
+    tickerBg: pick('tickerBg', basePalette.recessedBg),
+    tickerText: pick('tickerText', accent),
+  };
+}
+
+function resolveTickerLine(cfg = {}) {
+  const mode = cfg.tickerMode || 'single';
+  if (mode === 'daily_quote') {
+    const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_WIDGET_QUOTES.length;
+    return DAILY_WIDGET_QUOTES[dayIdx];
+  }
+  const custom = String(cfg.tickerText || '').trim();
+  return custom || DAILY_WIDGET_QUOTES[0];
+}
+
 function TexturedWidgetSurface({
   photoUri = '',
   usePhoto = false,
   widgetWidth = 320,
   widgetHeight = 230,
-  borderRadius = 26,
+  borderRadius = 24,
   palette,
-  padding = 12,
+  padding = 8,
   flexDirection = 'column',
   alignItems = undefined,
   justifyContent = 'space-between',
@@ -131,7 +172,7 @@ function TexturedWidgetSurface({
   );
 }
 
-function FloatingAddPill({ accent, label = '+ Add', compact = false }) {
+function FloatingAddPill({ accent, label = '+ Add', compact = false, fontScale = 1 }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -142,20 +183,24 @@ function FloatingAddPill({ accent, label = '+ Add', compact = false }) {
         justifyContent: 'center',
         backgroundColor: accent,
         borderRadius: 999,
-        paddingHorizontal: compact ? 10 : 13,
-        paddingVertical: compact ? 4 : 6,
+        paddingHorizontal: compact ? 8 : 11,
+        paddingVertical: compact ? 4 : 5,
       }}
     >
       <TextWidget
         text={label}
         maxLines={1}
-        style={{ fontSize: compact ? 9.5 : 10.5, fontWeight: 'bold', color: '#FFFFFF' }}
+        style={{
+          fontSize: Math.round((compact ? 9.5 : 10) * fontScale * 10) / 10,
+          fontWeight: 'bold',
+          color: '#FFFFFF',
+        }}
       />
     </FlexWidget>
   );
 }
 
-function FooterUtilityBar({ accent, recessedBg, borderCol, textMuted, showAddBtn = true, compact = false }) {
+function FooterUtilityBar({ palette, showAddBtn = true, compact = false, fontScale = 1 }) {
   return (
     <FlexWidget
       style={{
@@ -163,7 +208,7 @@ function FooterUtilityBar({ accent, recessedBg, borderCol, textMuted, showAddBtn
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginTop: compact ? 4 : 6,
+        marginTop: compact ? 4 : 5,
       }}
     >
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -171,19 +216,19 @@ function FooterUtilityBar({ accent, recessedBg, borderCol, textMuted, showAddBtn
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'amgfocusflow://screen/Stats' }}
           style={{
-            backgroundColor: recessedBg,
+            backgroundColor: palette.recessedBg,
             borderRadius: 999,
-            paddingHorizontal: compact ? 8 : 10,
-            paddingVertical: compact ? 3 : 5,
+            paddingHorizontal: compact ? 8 : 9,
+            paddingVertical: compact ? 3 : 4,
             borderWidth: 1,
-            borderColor: borderCol,
-            marginRight: 6,
+            borderColor: palette.border,
+            marginRight: 5,
           }}
         >
           <TextWidget
-            text="Weekly Insights"
+            text="Insights"
             maxLines={1}
-            style={{ fontSize: compact ? 8.5 : 9.5, fontWeight: 'bold', color: textMuted }}
+            style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMuted }}
           />
         </FlexWidget>
 
@@ -191,28 +236,28 @@ function FooterUtilityBar({ accent, recessedBg, borderCol, textMuted, showAddBtn
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'amgfocusflow://screen/WidgetStudio' }}
           style={{
-            backgroundColor: recessedBg,
+            backgroundColor: palette.recessedBg,
             borderRadius: 999,
-            paddingHorizontal: compact ? 8 : 10,
-            paddingVertical: compact ? 3 : 5,
+            paddingHorizontal: compact ? 8 : 9,
+            paddingVertical: compact ? 3 : 4,
             borderWidth: 1,
-            borderColor: borderCol,
+            borderColor: palette.border,
           }}
         >
           <TextWidget
             text="Customize"
             maxLines={1}
-            style={{ fontSize: compact ? 8.5 : 9.5, fontWeight: 'bold', color: textMuted }}
+            style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMuted }}
           />
         </FlexWidget>
       </FlexWidget>
 
-      {showAddBtn ? <FloatingAddPill accent={accent} compact={compact} /> : null}
+      {showAddBtn ? <FloatingAddPill accent={palette.accent} compact={compact} fontScale={fontScale} /> : null}
     </FlexWidget>
   );
 }
 
-function ActionableFeedRow({ task, recessedBg, borderCol, textMain, textMuted, isLast, compact = false }) {
+function ActionableFeedRow({ task, palette, isLast, compact = false, fontScale = 1 }) {
   const badge = task.badge || '⚡';
   const timeTag = task.dueTime ? `${task.dueTime} ` : '';
   const displayLine = `${badge} ${timeTag}${String(task.title || 'Task')}`;
@@ -225,13 +270,13 @@ function ActionableFeedRow({ task, recessedBg, borderCol, textMain, textMuted, i
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: recessedBg,
+        backgroundColor: palette.recessedBg,
         borderRadius: compact ? 9 : 11,
         paddingVertical: compact ? 3 : 4,
         paddingHorizontal: compact ? 5 : 6,
-        marginBottom: isLast ? 0 : compact ? 3 : 4,
+        marginBottom: isLast ? 0 : 4,
         borderWidth: 1,
-        borderColor: borderCol,
+        borderColor: palette.border,
       }}
     >
       <FlexWidget
@@ -242,12 +287,12 @@ function ActionableFeedRow({ task, recessedBg, borderCol, textMain, textMuted, i
           width: btnSize,
           height: btnSize,
           borderRadius: Math.round(btnSize / 2),
-          backgroundColor: '#EF444426',
+          backgroundColor: '#EF444424',
           borderWidth: 1,
           borderColor: '#EF4444',
           alignItems: 'center',
           justifyContent: 'center',
-          marginRight: compact ? 5 : 6,
+          marginRight: 5,
         }}
       >
         <TextWidget
@@ -260,11 +305,11 @@ function ActionableFeedRow({ task, recessedBg, borderCol, textMain, textMuted, i
         text={displayLine}
         maxLines={1}
         style={{
-          fontSize: compact ? 9.5 : 10.5,
+          fontSize: (compact ? 9.5 : 10.5) * fontScale,
           fontWeight: 'bold',
-          color: textMain || textMuted,
+          color: palette.textMain,
           flex: 1,
-          marginRight: compact ? 5 : 6,
+          marginRight: 5,
         }}
       />
 
@@ -294,15 +339,22 @@ function SmileyCompanionTile({
   smileySvg,
   companionImg = null,
   customIconUri = '',
+  iconShape = 'squircle',
+  iconSizeDp = 42,
+  iconBorderRing = true,
+  showIconCaption = true,
+  customCaption = '',
   mood,
-  cardBg,
-  borderCol,
-  textMuted,
+  palette,
   compact = false,
+  fontScale = 1,
 }) {
-  const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : '😊 Ready';
-  const captionColor = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : textMuted;
-  const imgPx = compact ? 38 : 44;
+  const defaultCaption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : '😊 Ready';
+  const caption = String(customCaption || '').trim() || defaultCaption;
+  const captionColor = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : palette.textMuted;
+  const imgPx = Math.max(28, Math.min(54, Number(iconSizeDp) || (compact ? 38 : 44)));
+  const rad = resolveIconRadius(iconShape, imgPx);
+  const useFileIcon = Boolean(customIconUri && /^file:\/\//i.test(customIconUri));
 
   return (
     <FlexWidget
@@ -310,52 +362,61 @@ function SmileyCompanionTile({
       style={{
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: cardBg,
-        borderRadius: compact ? 14 : 16,
-        paddingVertical: compact ? 4 : 6,
-        paddingHorizontal: compact ? 6 : 8,
+        backgroundColor: palette.cardBg,
+        borderRadius: 14,
+        paddingVertical: 5,
+        paddingHorizontal: 7,
         borderWidth: 1,
-        borderColor: borderCol,
+        borderColor: palette.border,
       }}
     >
-      {customIconUri && /^file:\/\//i.test(customIconUri) ? (
-        <ImageWidget
-          image={customIconUri}
-          imageWidth={imgPx}
-          imageHeight={imgPx}
-          radius={10}
-          resizeMode="cover"
+      <FlexWidget
+        style={{
+          width: imgPx + (iconBorderRing ? 4 : 0),
+          height: imgPx + (iconBorderRing ? 4 : 0),
+          borderRadius: rad === Math.round(imgPx / 2) ? Math.round((imgPx + 4) / 2) : rad + 2,
+          borderWidth: iconBorderRing ? 1.5 : 0,
+          borderColor: palette.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        {useFileIcon ? (
+          <ImageWidget
+            image={customIconUri}
+            imageWidth={imgPx}
+            imageHeight={imgPx}
+            radius={rad}
+            resizeMode="cover"
+          />
+        ) : companionImg ? (
+          <ImageWidget
+            image={companionImg}
+            imageWidth={imgPx}
+            imageHeight={imgPx}
+            radius={rad}
+            resizeMode="contain"
+          />
+        ) : (
+          <SvgWidget svg={smileySvg} style={{ width: imgPx, height: imgPx }} />
+        )}
+      </FlexWidget>
+      {showIconCaption ? (
+        <TextWidget
+          text={caption}
+          maxLines={1}
+          style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: captionColor, marginTop: 2 }}
         />
-      ) : companionImg ? (
-        <ImageWidget
-          image={companionImg}
-          imageWidth={imgPx}
-          imageHeight={imgPx}
-          resizeMode="contain"
-        />
-      ) : (
-        <SvgWidget
-          svg={smileySvg}
-          style={{ width: imgPx, height: imgPx }}
-        />
-      )}
-      <TextWidget
-        text={caption}
-        maxLines={1}
-        style={{ fontSize: 8.5, fontWeight: 'bold', color: captionColor, marginTop: 1 }}
-      />
+      ) : null}
     </FlexWidget>
   );
 }
 
-function ExamCountdownWidgetBlock({ exam, accent, cardBg, recessedBg, borderCol, textMain, textMuted }) {
+function ExamCountdownWidgetBlock({ exam, palette, fontScale = 1 }) {
   if (!exam) return null;
   const daysText =
-    exam.daysLeft < 0
-      ? 'Done'
-      : exam.daysLeft === 0
-        ? 'TODAY'
-        : `${exam.daysLeft}d left`;
+    exam.daysLeft < 0 ? 'Done' : exam.daysLeft === 0 ? 'TODAY' : `${exam.daysLeft}d left`;
   const pct = Math.max(4, Math.min(100, Number(exam.readinessPct) || 0));
 
   return (
@@ -365,13 +426,13 @@ function ExamCountdownWidgetBlock({ exam, accent, cardBg, recessedBg, borderCol,
       style={{
         flex: 1,
         flexDirection: 'column',
-        justifyContent: 'space-between',
-        backgroundColor: cardBg,
+        justifyContent: 'center',
+        backgroundColor: palette.cardBg,
         borderRadius: 14,
-        paddingVertical: 6,
+        paddingVertical: 7,
         paddingHorizontal: 9,
         borderWidth: 1,
-        borderColor: borderCol,
+        borderColor: palette.border,
       }}
     >
       <FlexWidget
@@ -380,26 +441,26 @@ function ExamCountdownWidgetBlock({ exam, accent, cardBg, recessedBg, borderCol,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: 4,
+          marginBottom: 5,
         }}
       >
         <TextWidget
           text={`🎓 ${exam.title}`}
           maxLines={1}
-          style={{ fontSize: 9, fontWeight: 'bold', color: textMain, flex: 1, marginRight: 4 }}
+          style={{ fontSize: 9.5 * fontScale, fontWeight: 'bold', color: palette.textMain, flex: 1, marginRight: 4 }}
         />
         <TextWidget
           text={`${daysText} · ${exam.readinessPct}%`}
           maxLines={1}
-          style={{ fontSize: 8.5, fontWeight: 'bold', color: accent }}
+          style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.accent }}
         />
       </FlexWidget>
       <FlexWidget
         style={{
           width: 'match_parent',
-          height: 5,
+          height: 6,
           borderRadius: 3,
-          backgroundColor: recessedBg,
+          backgroundColor: palette.ringTrack,
           flexDirection: 'row',
           overflow: 'hidden',
         }}
@@ -407,7 +468,7 @@ function ExamCountdownWidgetBlock({ exam, accent, cardBg, recessedBg, borderCol,
         <FlexWidget
           style={{
             width: `${pct}%`,
-            height: 5,
+            height: 6,
             borderRadius: 3,
             backgroundColor: '#10B981',
           }}
@@ -417,7 +478,7 @@ function ExamCountdownWidgetBlock({ exam, accent, cardBg, recessedBg, borderCol,
   );
 }
 
-function LiveGraphBlock({ graphInfo, graphSvg, cardBg, borderCol, textMuted, accent, compact = false }) {
+function LiveGraphBlock({ graphInfo, graphSvg, palette, fontScale = 1, graphWidth = 152, graphHeight = 32 }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -425,13 +486,13 @@ function LiveGraphBlock({ graphInfo, graphSvg, cardBg, borderCol, textMuted, acc
       style={{
         flex: 1,
         flexDirection: 'column',
-        justifyContent: 'space-between',
-        backgroundColor: cardBg,
-        borderRadius: compact ? 14 : 16,
-        paddingVertical: compact ? 5 : 7,
-        paddingHorizontal: compact ? 8 : 10,
+        justifyContent: 'center',
+        backgroundColor: palette.cardBg,
+        borderRadius: 14,
+        paddingVertical: 6,
+        paddingHorizontal: 9,
         borderWidth: 1,
-        borderColor: borderCol,
+        borderColor: palette.border,
       }}
     >
       <FlexWidget
@@ -440,23 +501,23 @@ function LiveGraphBlock({ graphInfo, graphSvg, cardBg, borderCol, textMuted, acc
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: 2,
+          marginBottom: 3,
         }}
       >
         <TextWidget
           text={graphInfo.title}
           maxLines={1}
-          style={{ fontSize: 8.5, fontWeight: 'bold', color: textMuted }}
+          style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMuted, flex: 1, marginRight: 4 }}
         />
         <TextWidget
           text={`${graphInfo.primaryValue} (${graphInfo.deltaLabel})`}
           maxLines={1}
-          style={{ fontSize: 8.5, fontWeight: 'bold', color: accent }}
+          style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.accent }}
         />
       </FlexWidget>
       <SvgWidget
         svg={graphSvg}
-        style={{ width: compact ? 104 : 124, height: compact ? 28 : 34 }}
+        style={{ width: graphWidth, height: graphHeight }}
       />
     </FlexWidget>
   );
@@ -477,8 +538,29 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const showExam = cfg.showExam !== false;
   const showStreak = cfg.showStreak !== false;
   const showAddBtn = cfg.showAddBtn !== false && cfg.showStickyBtn !== false;
-  const opacity = Number.isFinite(Number(cfg.opacity)) ? Number(cfg.opacity) : 0.86;
-  const cornerRadius = Math.max(16, Math.min(36, Number(cfg.cornerRadius) || 26));
+  const showTicker = cfg.showTicker !== false;
+  const tickerMode = cfg.tickerMode || 'single';
+  const opacity = Number.isFinite(Number(cfg.opacity)) ? Number(cfg.opacity) : 0.92;
+  const cornerRadius = Math.max(14, Math.min(36, Number(cfg.cornerRadius) || 24));
+  const innerPad = Math.max(6, Math.min(14, Number(cfg.innerPaddingDp) || 8));
+  const fontScale = Math.max(0.85, Math.min(1.18, (Number(cfg.fontScalePct) || 100) / 100));
+
+  const iconShape = cfg.iconShape || 'squircle';
+  const iconSizeDp = Math.max(30, Math.min(54, Number(cfg.iconSizeDp) || 40));
+  const iconBorderRing = cfg.iconBorderRing !== false;
+  const showIconCaption = cfg.showIconCaption !== false;
+  const iconCaption = String(cfg.iconCaption || '');
+  const swapMiddleLR = Boolean(cfg.swapMiddleLR);
+  const swapBottomLR = Boolean(cfg.swapBottomLR);
+
+  const blockOrder = (() => {
+    const raw = Array.isArray(cfg.blockOrder) ? cfg.blockOrder : DEFAULT_WIDGET_BLOCK_ORDER;
+    const valid = raw.filter((k) => DEFAULT_WIDGET_BLOCK_ORDER.includes(k));
+    for (const k of DEFAULT_WIDGET_BLOCK_ORDER) {
+      if (!valid.includes(k)) valid.push(k);
+    }
+    return valid;
+  })();
 
   const bgPhotoUri = String(snap.bgPhotoUri || '');
   const bgOverlayMode = snap.bgOverlayMode === 'light' ? 'light' : 'dark';
@@ -486,16 +568,17 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const useCustomPhoto = surfaceStyle === 'custom_photo' && Boolean(bgPhotoUri);
 
   const isDark = Boolean(snap.isDark);
-  const accent = (cfg.customAccent || snap.accentColor || '#FF5A36').slice(0, 7);
-  const trackColor = (cfg.customAccent || snap.activeTrackColor || accent).slice(0, 7);
-  const palette = resolveModularWidgetPalette({
+  const rawAccent = (cfg.proColors?.accent || cfg.customAccent || snap.accentColor || '#FF5A36').slice(0, 7);
+  const basePalette = resolveModularWidgetPalette({
     surfaceStyle: useCustomPhoto ? 'custom_photo' : surfaceStyle,
     isDark,
     opacity,
-    accentColor: accent,
+    accentColor: rawAccent,
     photoOverlayMode: bgOverlayMode,
     photoOverlayOpacity: bgOverlayOpacity,
   });
+  const palette = mergeProColors(basePalette, cfg.proColors, rawAccent);
+  const trackColor = (cfg.proColors?.ringFill || palette.accent || rawAccent).slice(0, 7);
 
   const isRunning = Boolean(snap.isRunning);
   const trackName = String(snap.activeTrackName || 'Focus Timer').toUpperCase();
@@ -524,82 +607,10 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
     companionId: snap.companionId || 'study_book',
     mood: smileyMood,
     state: isRunning ? 'focus' : 'idle',
-    accent,
+    accent: palette.accent,
     eyeDir: isRunning ? 'up' : smileyState.eyeDir || 'right',
-    size: 46,
+    size: iconSizeDp,
   });
-
-  const renderAttractiveEmptyBox = (compact = false) => (
-    <FlexWidget
-      style={{
-        width: 'match_parent',
-        backgroundColor: palette.cardBg,
-        borderRadius: compact ? 11 : 14,
-        paddingVertical: compact ? 6 : 9,
-        paddingHorizontal: compact ? 7 : 10,
-        borderWidth: 1,
-        borderColor: palette.border,
-        flexDirection: 'column',
-        justifyContent: 'center',
-      }}
-    >
-      <TextWidget
-        text="Fresh day — ready to shine!"
-        maxLines={1}
-        style={{
-          fontSize: compact ? 9.5 : 10.5,
-          fontWeight: 'bold',
-          color: palette.textMain,
-          marginBottom: 2,
-        }}
-      />
-      <TextWidget
-        text="Plan your Top 3 or start a focus sprint"
-        maxLines={1}
-        style={{
-          fontSize: compact ? 8 : 9,
-          color: palette.textMuted,
-          marginBottom: compact ? 4 : 6,
-        }}
-      />
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <FlexWidget
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
-          style={{
-            backgroundColor: accent,
-            borderRadius: 999,
-            paddingHorizontal: compact ? 8 : 10,
-            paddingVertical: compact ? 3 : 4,
-            marginRight: 6,
-          }}
-        >
-          <TextWidget
-            text="+ Add Task"
-            maxLines={1}
-            style={{ fontSize: compact ? 8.5 : 9, fontWeight: 'bold', color: '#FFFFFF' }}
-          />
-        </FlexWidget>
-        <FlexWidget
-          clickAction="TOGGLE_TIMER"
-          style={{
-            backgroundColor: palette.recessedBg,
-            borderRadius: 999,
-            paddingHorizontal: compact ? 8 : 10,
-            paddingVertical: compact ? 3 : 4,
-            borderWidth: 1,
-            borderColor: palette.border,
-          }}
-        >
-          <TextWidget
-            text={isRunning ? '❚❚ Active' : '▶ Start 25m'}
-            maxLines={1}
-            style={{ fontSize: compact ? 8.5 : 9, fontWeight: 'bold', color: palette.textMain }}
-          />
-        </FlexWidget>
-      </FlexWidget>
-    </FlexWidget>
-  );
 
   const activeGraphInfo = snap.growthData || {
     mode: 'focus',
@@ -610,21 +621,81 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
     values: [14, 22, 18, 28, 32, 26, 38],
   };
 
-  const graphSvg = buildLiveGraphSvg({
-    values: activeGraphInfo.values,
-    accent,
-    trackColor: palette.ringTrack,
-    width: 124,
-    height: 34,
-  });
-
   const w = Number(widgetWidth) || 0;
   const h = Number(widgetHeight) || 0;
   const hasLiveSize = w > 0 && h > 0;
   const effW = w > 0 ? w : 320;
   const effH = h > 0 ? h : 230;
+  const adaptiveGraphW = Math.max(118, Math.min(198, Math.round(effW - 118)));
 
-  /* ==================== TIER 1: Tiny Square (w < 130 && h < 110, ~1x1) ==================== */
+  const graphSvg = buildLiveGraphSvg({
+    values: activeGraphInfo.values,
+    accent: palette.graphBar,
+    trackColor: palette.ringTrack,
+    width: adaptiveGraphW,
+    height: 30,
+  });
+
+  const renderAttractiveEmptyBox = (compact = false) => (
+    <FlexWidget
+      style={{
+        width: 'match_parent',
+        backgroundColor: palette.cardBg,
+        borderRadius: compact ? 11 : 14,
+        paddingVertical: compact ? 6 : 8,
+        paddingHorizontal: compact ? 7 : 9,
+        borderWidth: 1,
+        borderColor: palette.border,
+        flexDirection: 'column',
+        justifyContent: 'center',
+      }}
+    >
+      <TextWidget
+        text="Fresh day — ready to shine!"
+        maxLines={1}
+        style={{ fontSize: (compact ? 9.5 : 10.5) * fontScale, fontWeight: 'bold', color: palette.textMain, marginBottom: 2 }}
+      />
+      <TextWidget
+        text="Plan Top 3 or start a sprint"
+        maxLines={1}
+        style={{ fontSize: 8.5 * fontScale, color: palette.textMuted, marginBottom: 5 }}
+      />
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
+          style={{
+            backgroundColor: palette.accent,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            marginRight: 5,
+          }}
+        >
+          <TextWidget text="+ Add" maxLines={1} style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: '#FFFFFF' }} />
+        </FlexWidget>
+        <FlexWidget
+          clickAction="TOGGLE_TIMER"
+          style={{
+            backgroundColor: palette.recessedBg,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <TextWidget
+            text={isRunning ? '❚❚ Active' : '▶ Start'}
+            maxLines={1}
+            style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMain }}
+          />
+        </FlexWidget>
+      </FlexWidget>
+    </FlexWidget>
+  );
+
+  /* ==================== TIER 1: Tiny Square (~1x1) ==================== */
   if (hasLiveSize && w < 130 && h < 110) {
     return (
       <TexturedWidgetSurface
@@ -643,19 +714,19 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             width: 36,
             height: 36,
             borderRadius: 18,
-            backgroundColor: accent,
+            backgroundColor: palette.accent,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
           <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }} />
         </FlexWidget>
-        <FloatingAddPill accent={accent} label={isRunning ? compactMin : '+ Add'} compact />
+        <FloatingAddPill accent={palette.accent} label={isRunning ? compactMin : '+ Add'} compact fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
 
-  /* ==================== TIER 2: Compact One UI Pill (h < 110 && w >= 130, ~2x1 or 4x1) ==================== */
+  /* ==================== TIER 2: Compact One UI Pill (~2x1 or 4x1) ==================== */
   if ((hasLiveSize && h < 110 && w >= 130) || (!hasLiveSize && widgetShape === 'pill_oneui')) {
     return (
       <TexturedWidgetSurface
@@ -665,7 +736,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         widgetHeight={effH}
         borderRadius={999}
         palette={palette}
-        padding={8}
+        padding={7}
         flexDirection="row"
         alignItems="center"
       >
@@ -673,48 +744,49 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           <TextWidget
             text={tasks[0] ? `${tasks[0].badge || '⚡'} ${tasks[0].title}` : trackName}
             maxLines={1}
-            style={{ fontSize: 9, fontWeight: 'bold', color: accent }}
+            style={{ fontSize: 9 * fontScale, fontWeight: 'bold', color: palette.accent }}
           />
           <TextWidget
             text={isRunning || Number(snap.elapsedSeconds) > 0 ? hm : `${loggedHours}h`}
             maxLines={1}
-            style={{ fontSize: 16.5, fontWeight: 'bold', color: palette.textMain }}
+            style={{ fontSize: 16 * fontScale, fontWeight: 'bold', color: palette.textMain }}
           />
         </FlexWidget>
 
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}>
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginRight: 3 }}>
           <FlexWidget clickAction="TAP_SMILEY" style={{ marginRight: 6 }}>
-            <SvgWidget svg={smileySvg} style={{ width: 30, height: 30 }} />
+            <SvgWidget svg={smileySvg} style={{ width: 28, height: 28 }} />
           </FlexWidget>
 
           <FlexWidget
             clickAction="TOGGLE_TIMER"
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: accent,
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              backgroundColor: palette.accent,
               alignItems: 'center',
               justifyContent: 'center',
-              marginRight: showAddBtn ? 6 : 0,
+              marginRight: showAddBtn ? 5 : 0,
             }}
           >
             <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10, fontWeight: 'bold', color: '#FFFFFF' }} />
           </FlexWidget>
 
-          {showAddBtn ? <FloatingAddPill accent={accent} label="+ Add" compact /> : null}
+          {showAddBtn ? <FloatingAddPill accent={palette.accent} label="+ Add" compact fontScale={fontScale} /> : null}
         </FlexWidget>
       </TexturedWidgetSurface>
     );
   }
 
-  /* ==================== TIER 3: Medium 4x2 Modular Card (110 <= h < 190) ==================== */
+  /* ==================== TIER 3: Medium 4x2 Modular Card ==================== */
   if ((hasLiveSize && h >= 110 && h < 190) || (!hasLiveSize && widgetShape === 'compact_4x2')) {
     const medTasks = tasks.slice(0, 2);
     const medRingSvg = buildProgressRingSvg({
       ratio,
       accent: trackColor,
       trackBg: palette.ringTrack,
+      textColor: palette.textMain,
       size: 42,
       stroke: 5,
     });
@@ -727,10 +799,10 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         widgetHeight={effH}
         borderRadius={cornerRadius}
         palette={palette}
-        padding={10}
+        padding={innerPad}
       >
         <FlexWidget style={{ width: 'match_parent', flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <FlexWidget style={{ flex: 1.45, flexDirection: 'column', justifyContent: 'space-between', marginRight: 8 }}>
+          <FlexWidget style={{ flex: 1.5, flexDirection: 'column', justifyContent: 'space-between', marginRight: 6 }}>
             <FlexWidget
               style={{
                 width: 'match_parent',
@@ -740,24 +812,24 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                 marginBottom: 4,
               }}
             >
-              <FlexWidget style={{ flex: 1, marginRight: 6 }}>
-                <TextWidget text={trackName} maxLines={1} style={{ fontSize: 9.5, fontWeight: 'bold', color: accent }} />
+              <FlexWidget style={{ flex: 1, marginRight: 5 }}>
+                <TextWidget text={trackName} maxLines={1} style={{ fontSize: 9.5 * fontScale, fontWeight: 'bold', color: palette.accent }} />
                 {showTimer ? (
-                  <TextWidget text={timerStr} maxLines={1} style={{ fontSize: 12, fontWeight: 'bold', color: palette.textMain }} />
+                  <TextWidget text={timerStr} maxLines={1} style={{ fontSize: 11.5 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
                 ) : null}
               </FlexWidget>
               <FlexWidget
                 clickAction="TOGGLE_TIMER"
                 style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: accent,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: palette.accent,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10, color: '#FFFFFF', fontWeight: 'bold' }} />
+                <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 9.5, color: '#FFFFFF', fontWeight: 'bold' }} />
               </FlexWidget>
             </FlexWidget>
 
@@ -769,12 +841,10 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                   <ActionableFeedRow
                     key={`md-${t.id || idx}`}
                     task={t}
-                    recessedBg={palette.recessedBg}
-                    borderCol={palette.border}
-                    textMain={palette.textMain}
-                    textMuted={palette.textMuted}
+                    palette={palette}
                     isLast={idx === medTasks.length - 1}
                     compact
+                    fontScale={fontScale}
                   />
                 ))
               )}
@@ -783,16 +853,20 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
           <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
             {showSmiley ? (
-              <FlexWidget style={{ marginRight: showRing ? 6 : 0 }}>
+              <FlexWidget style={{ marginRight: showRing ? 5 : 0 }}>
                 <SmileyCompanionTile
                   smileySvg={smileySvg}
                   companionImg={companionImg}
                   customIconUri={customIconUri}
+                  iconShape={iconShape}
+                  iconSizeDp={Math.min(40, iconSizeDp)}
+                  iconBorderRing={iconBorderRing}
+                  showIconCaption={showIconCaption}
+                  customCaption={iconCaption}
                   mood={smileyMood}
-                  cardBg={palette.cardBg}
-                  borderCol={palette.border}
-                  textMuted={palette.textMuted}
+                  palette={palette}
                   compact
+                  fontScale={fontScale}
                 />
               </FlexWidget>
             ) : null}
@@ -800,14 +874,14 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             {showRing ? (
               <FlexWidget
                 style={{
-                  width: 60,
+                  width: 58,
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: palette.cardBg,
                   borderRadius: 14,
                   paddingVertical: 5,
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 3,
                   borderWidth: 1,
                   borderColor: palette.border,
                 }}
@@ -816,26 +890,19 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                 <TextWidget
                   text={`${loggedHours}/${targetHours}h`}
                   maxLines={1}
-                  style={{ fontSize: 8.5, fontWeight: 'bold', color: palette.textMain, marginTop: 2 }}
+                  style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMain, marginTop: 2 }}
                 />
               </FlexWidget>
             ) : null}
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar
-          accent={accent}
-          recessedBg={palette.recessedBg}
-          borderCol={palette.border}
-          textMuted={palette.textMuted}
-          showAddBtn={showAddBtn}
-          compact
-        />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} compact fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
 
-  /* ==================== TIER 4: Full 4x3 Modular Dashboard (h >= 190) ==================== */
+  /* ==================== TIER 4: Full 4x3 Modular Dashboard ==================== */
 
   if (templateId === 'checklist') {
     const listTasks = tasks.slice(0, 4);
@@ -847,7 +914,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         widgetHeight={effH}
         borderRadius={cornerRadius}
         palette={palette}
-        padding={12}
+        padding={innerPad + 2}
       >
         <FlexWidget
           style={{
@@ -855,16 +922,16 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 6,
+            marginBottom: 5,
           }}
         >
           <TextWidget
             text={`TASKS · ROUTINES · REMINDERS · 🔥 ${streakDays}d`}
             maxLines={1}
-            style={{ fontSize: 10, fontWeight: 'bold', color: accent, flex: 1, marginRight: 6 }}
+            style={{ fontSize: 9.5 * fontScale, fontWeight: 'bold', color: palette.accent, flex: 1, marginRight: 6 }}
           />
           <FlexWidget clickAction="TAP_SMILEY">
-            <SvgWidget svg={smileySvg} style={{ width: 30, height: 30 }} />
+            <SvgWidget svg={smileySvg} style={{ width: 28, height: 28 }} />
           </FlexWidget>
         </FlexWidget>
 
@@ -876,23 +943,15 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
               <ActionableFeedRow
                 key={`cl-${t.id || idx}`}
                 task={t}
-                recessedBg={palette.recessedBg}
-                borderCol={palette.border}
-                textMain={palette.textMain}
-                textMuted={palette.textMuted}
+                palette={palette}
                 isLast={idx === listTasks.length - 1}
+                fontScale={fontScale}
               />
             ))
           )}
         </FlexWidget>
 
-        <FooterUtilityBar
-          accent={accent}
-          recessedBg={palette.recessedBg}
-          borderCol={palette.border}
-          textMuted={palette.textMuted}
-          showAddBtn={showAddBtn}
-        />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
@@ -906,7 +965,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         widgetHeight={effH}
         borderRadius={cornerRadius}
         palette={palette}
-        padding={13}
+        padding={innerPad + 3}
       >
         <FlexWidget
           style={{
@@ -917,68 +976,68 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             justifyContent: 'space-between',
           }}
         >
-          <FlexWidget style={{ flex: 1, flexDirection: 'column', marginRight: 10 }}>
-            <TextWidget text={trackName} maxLines={1} style={{ fontSize: 10.5, fontWeight: 'bold', color: accent }} />
-            <TextWidget text={hms} style={{ fontSize: 27, fontWeight: 'bold', color: palette.textMain }} />
+          <FlexWidget style={{ flex: 1, flexDirection: 'column', marginRight: 8 }}>
+            <TextWidget text={trackName} maxLines={1} style={{ fontSize: 10 * fontScale, fontWeight: 'bold', color: palette.accent }} />
+            <TextWidget text={hms} style={{ fontSize: 26 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
             <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
               <FlexWidget
                 style={{
                   backgroundColor: palette.recessedBg,
                   borderRadius: 999,
-                  paddingHorizontal: 9,
+                  paddingHorizontal: 8,
                   paddingVertical: 3,
-                  marginRight: 6,
+                  marginRight: 5,
                 }}
               >
-                <TextWidget text={`${loggedHours} / ${targetHours}h`} style={{ fontSize: 9.5, fontWeight: 'bold', color: palette.textMain }} />
+                <TextWidget text={`${loggedHours} / ${targetHours}h`} style={{ fontSize: 9 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
               </FlexWidget>
               {showStreak ? (
                 <FlexWidget
                   style={{
                     backgroundColor: palette.recessedBg,
                     borderRadius: 999,
-                    paddingHorizontal: 9,
+                    paddingHorizontal: 8,
                     paddingVertical: 3,
                   }}
                 >
-                  <TextWidget text={`🔥 ${streakDays}d`} style={{ fontSize: 9.5, fontWeight: 'bold', color: accent }} />
+                  <TextWidget text={`🔥 ${streakDays}d`} style={{ fontSize: 9 * fontScale, fontWeight: 'bold', color: palette.accent }} />
                 </FlexWidget>
               ) : null}
             </FlexWidget>
           </FlexWidget>
 
-          <FlexWidget style={{ marginRight: 8 }}>
+          <FlexWidget style={{ marginRight: 7 }}>
             <SmileyCompanionTile
               smileySvg={smileySvg}
+              companionImg={companionImg}
+              customIconUri={customIconUri}
+              iconShape={iconShape}
+              iconSizeDp={iconSizeDp}
+              iconBorderRing={iconBorderRing}
+              showIconCaption={showIconCaption}
+              customCaption={iconCaption}
               mood={smileyMood}
-              cardBg={palette.cardBg}
-              borderCol={palette.border}
-              textMuted={palette.textMuted}
+              palette={palette}
+              fontScale={fontScale}
             />
           </FlexWidget>
 
           <FlexWidget
             clickAction="TOGGLE_TIMER"
             style={{
-              width: 50,
-              height: 50,
-              borderRadius: 25,
-              backgroundColor: accent,
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: palette.accent,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }} />
+            <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }} />
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar
-          accent={accent}
-          recessedBg={palette.recessedBg}
-          borderCol={palette.border}
-          textMuted={palette.textMuted}
-          showAddBtn={showAddBtn}
-        />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
@@ -986,8 +1045,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   if (templateId === 'split_note') {
     const splitTasks = tasks.slice(0, 2);
     const note = snap.pinnedStickyNote;
-    const noteBg = note?.color || '#FEF08A';
-    const noteInk = STICKY_INK[noteBg] || '#422006';
+    const noteMeta = getPaperColorMeta(note?.color);
 
     return (
       <TexturedWidgetSurface
@@ -997,15 +1055,15 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         widgetHeight={effH}
         borderRadius={cornerRadius}
         palette={palette}
-        padding={12}
+        padding={innerPad + 2}
       >
         <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
-          <FlexWidget style={{ flex: 1.2, flexDirection: 'column', justifyContent: 'space-between', marginRight: 8 }}>
+          <FlexWidget style={{ flex: 1.22, flexDirection: 'column', justifyContent: 'space-between', marginRight: 7 }}>
             <FlexWidget
               style={{
                 width: 'match_parent',
                 backgroundColor: palette.cardBg,
-                borderRadius: 14,
+                borderRadius: 13,
                 padding: 7,
                 borderWidth: 1,
                 borderColor: palette.border,
@@ -1015,11 +1073,8 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
               }}
             >
               <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-                <TextWidget text={trackName} maxLines={1} style={{ fontSize: 8.5, fontWeight: 'bold', color: palette.textMuted }} />
-                <TextWidget text={hms} style={{ fontSize: 14, fontWeight: 'bold', color: palette.textMain }} />
-              </FlexWidget>
-              <FlexWidget clickAction="TAP_SMILEY" style={{ marginRight: 5 }}>
-                <SvgWidget svg={smileySvg} style={{ width: 24, height: 24 }} />
+                <TextWidget text={trackName} maxLines={1} style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMuted }} />
+                <TextWidget text={hms} style={{ fontSize: 13.5 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
               </FlexWidget>
               <FlexWidget
                 clickAction="TOGGLE_TIMER"
@@ -1027,7 +1082,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                   width: 26,
                   height: 26,
                   borderRadius: 13,
-                  backgroundColor: accent,
+                  backgroundColor: palette.accent,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -1038,20 +1093,16 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
             <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'column', justifyContent: 'center', marginTop: 5 }}>
               {splitTasks.length === 0 ? (
-                <FlexWidget style={{ backgroundColor: palette.recessedBg, borderRadius: 10, padding: 8, alignItems: 'center' }}>
-                  <TextWidget text="No active tasks" style={{ fontSize: 9.5, color: palette.textMuted }} />
-                </FlexWidget>
+                renderAttractiveEmptyBox(true)
               ) : (
                 splitTasks.map((t, idx) => (
                   <ActionableFeedRow
                     key={`sp-${t.id || idx}`}
                     task={t}
-                    recessedBg={palette.recessedBg}
-                    borderCol={palette.border}
-                    textMain={palette.textMain}
-                    textMuted={palette.textMuted}
+                    palette={palette}
                     isLast={idx === splitTasks.length - 1}
                     compact
+                    fontScale={fontScale}
                   />
                 ))
               )}
@@ -1063,44 +1114,280 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             clickActionData={{ uri: 'amgfocusflow://quick/sticky' }}
             style={{
               flex: 0.9,
-              backgroundColor: noteBg,
-              borderRadius: 14,
-              padding: 9,
+              backgroundColor: noteMeta.hex,
+              borderRadius: 13,
               borderWidth: 1,
-              borderColor: '#0F172A1A',
+              borderColor: `${noteMeta.band}66`,
               flexDirection: 'column',
-              justifyContent: 'flex-start',
+              overflow: 'hidden',
             }}
           >
-            <TextWidget text="📌 PINNED NOTE" style={{ fontSize: 8, fontWeight: 'bold', color: noteInk, marginBottom: 4 }} />
-            <TextWidget
-              text={note?.content || 'Tap to stick a quick note'}
-              maxLines={4}
-              style={{ fontSize: 10.5, fontWeight: 'bold', color: noteInk }}
-            />
+            <FlexWidget
+              style={{
+                width: 'match_parent',
+                backgroundColor: noteMeta.band,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+              }}
+            >
+              <TextWidget text="PINNED NOTE" maxLines={1} style={{ fontSize: 7.5, fontWeight: 'bold', color: '#FFFFFF' }} />
+            </FlexWidget>
+            <FlexWidget style={{ flex: 1, padding: 8 }}>
+              <TextWidget
+                text={note?.content || 'Tap to stick a quick note'}
+                maxLines={5}
+                style={{ fontSize: 10 * fontScale, fontWeight: 'bold', color: noteMeta.ink }}
+              />
+            </FlexWidget>
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar
-          accent={accent}
-          recessedBg={palette.recessedBg}
-          borderCol={palette.border}
-          textMuted={palette.textMuted}
-          showAddBtn={showAddBtn}
-        />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
 
-  /* Template 1 (Default): Full Modular Hub */
+  /* Template 1 (Default v4.0): Rearrangeable, Gap-Free, Zero-Clip Modular Hub */
   const classicTasks = tasks.slice(0, 2);
   const ringSvg = buildProgressRingSvg({
     ratio,
     accent: trackColor,
     trackBg: palette.ringTrack,
+    textColor: palette.textMain,
     size: 48,
     stroke: 5.5,
   });
+
+  const tickerText = resolveTickerLine(cfg);
+  const tickerReservedHeight = tickerMode === 'wrap' ? 30 : 21;
+
+  const headerSlot = (
+    <FlexWidget
+      key="slot-header"
+      style={{
+        width: 'match_parent',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 5,
+      }}
+    >
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 6 }}>
+        <FlexWidget
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: palette.accent,
+            marginRight: 6,
+          }}
+        />
+        <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
+          <TextWidget
+            text={showStreak ? `${trackName} · 🔥 ${streakDays}d` : trackName}
+            maxLines={1}
+            style={{ fontSize: 10 * fontScale, fontWeight: 'bold', color: palette.textMain }}
+          />
+          {showTimer ? (
+            <TextWidget
+              text={timerStr}
+              maxLines={1}
+              style={{ fontSize: 9 * fontScale, fontWeight: 'bold', color: isRunning ? palette.accent : palette.textMuted }}
+            />
+          ) : null}
+        </FlexWidget>
+      </FlexWidget>
+
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'amgfocusflow://screen/WidgetStudio' }}
+          accessibilityLabel="Customize widget"
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: palette.cardBg,
+            borderWidth: 1,
+            borderColor: palette.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 5,
+          }}
+        >
+          <TextWidget text="⚙" style={{ fontSize: 11, fontWeight: 'bold', color: palette.textMuted }} />
+        </FlexWidget>
+
+        <FlexWidget
+          clickAction="TOGGLE_TIMER"
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: palette.accent,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: showAddBtn ? 5 : 0,
+          }}
+        >
+          <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10, fontWeight: 'bold', color: '#FFFFFF' }} />
+        </FlexWidget>
+
+        {showAddBtn ? <FloatingAddPill accent={palette.accent} label="+ Add" compact fontScale={fontScale} /> : null}
+      </FlexWidget>
+    </FlexWidget>
+  );
+
+  const ringCard = showRing ? (
+    <FlexWidget
+      key="mid-ring"
+      style={{
+        width: 72,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: palette.cardBg,
+        borderRadius: 14,
+        paddingVertical: 5,
+        paddingHorizontal: 3,
+        borderWidth: 1,
+        borderColor: palette.border,
+        marginRight: !swapMiddleLR && showTasks ? 6 : 0,
+        marginLeft: swapMiddleLR && showTasks ? 6 : 0,
+      }}
+    >
+      <SvgWidget svg={ringSvg} style={{ width: 42, height: 42 }} />
+      <TextWidget
+        text={`${loggedHours}/${targetHours}h`}
+        maxLines={1}
+        style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMain, marginTop: 2 }}
+      />
+    </FlexWidget>
+  ) : null;
+
+  const tasksCard = showTasks ? (
+    <FlexWidget
+      key="mid-tasks"
+      style={{ flex: 1, flexDirection: 'column', justifyContent: 'center' }}
+    >
+      {classicTasks.length === 0 ? (
+        renderAttractiveEmptyBox(true)
+      ) : (
+        classicTasks.map((task, idx) => (
+          <ActionableFeedRow
+            key={`wt-${task.id || idx}`}
+            task={task}
+            palette={palette}
+            isLast={idx === classicTasks.length - 1}
+            compact
+            fontScale={fontScale}
+          />
+        ))
+      )}
+    </FlexWidget>
+  ) : null;
+
+  const mainSlot = showRing || showTasks ? (
+    <FlexWidget
+      key="slot-main"
+      style={{
+        width: 'match_parent',
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 5,
+      }}
+    >
+      {swapMiddleLR ? [tasksCard, ringCard] : [ringCard, tasksCard]}
+    </FlexWidget>
+  ) : null;
+
+  const iconCard = showSmiley ? (
+    <FlexWidget
+      key="bot-icon"
+      style={{
+        marginRight: !swapBottomLR && (showGraph || (showExam && primaryExam)) ? 6 : 0,
+        marginLeft: swapBottomLR && (showGraph || (showExam && primaryExam)) ? 6 : 0,
+      }}
+    >
+      <SmileyCompanionTile
+        smileySvg={smileySvg}
+        companionImg={companionImg}
+        customIconUri={customIconUri}
+        iconShape={iconShape}
+        iconSizeDp={Math.min(46, iconSizeDp)}
+        iconBorderRing={iconBorderRing}
+        showIconCaption={showIconCaption}
+        customCaption={iconCaption}
+        mood={smileyMood}
+        palette={palette}
+        compact
+        fontScale={fontScale}
+      />
+    </FlexWidget>
+  ) : null;
+
+  const rightInsightCard =
+    showExam && primaryExam ? (
+      <ExamCountdownWidgetBlock key="bot-insight" exam={primaryExam} palette={palette} fontScale={fontScale} />
+    ) : showGraph ? (
+      <LiveGraphBlock
+        key="bot-insight"
+        graphInfo={activeGraphInfo}
+        graphSvg={graphSvg}
+        palette={palette}
+        fontScale={fontScale}
+        graphWidth={adaptiveGraphW}
+        graphHeight={28}
+      />
+    ) : null;
+
+  const footerSlot =
+    iconCard || rightInsightCard ? (
+      <FlexWidget
+        key="slot-footer"
+        style={{
+          width: 'match_parent',
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginBottom: 5,
+        }}
+      >
+        {swapBottomLR ? [rightInsightCard, iconCard] : [iconCard, rightInsightCard]}
+      </FlexWidget>
+    ) : null;
+
+  const tickerSlot = showTicker ? (
+    <FlexWidget
+      key="slot-ticker"
+      style={{
+        width: 'match_parent',
+        height: tickerReservedHeight,
+        backgroundColor: palette.tickerBg,
+        borderRadius: 999,
+        paddingHorizontal: 9,
+        borderWidth: 1,
+        borderColor: palette.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <TextWidget
+        text={`✨ ${tickerText}`}
+        maxLines={tickerMode === 'wrap' ? 2 : 1}
+        style={{
+          fontSize: 8.5 * fontScale,
+          fontWeight: 'bold',
+          color: palette.tickerText,
+        }}
+      />
+    </FlexWidget>
+  ) : null;
+
+  const slotMap = {
+    header: headerSlot,
+    main: mainSlot,
+    footer: footerSlot,
+    ticker: tickerSlot,
+  };
 
   return (
     <TexturedWidgetSurface
@@ -1110,206 +1397,10 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
       widgetHeight={effH}
       borderRadius={cornerRadius}
       palette={palette}
-      padding={12}
+      padding={innerPad}
+      justifyContent="space-between"
     >
-      {/* Top Row */}
-      <FlexWidget
-        style={{
-          width: 'match_parent',
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 6 }}>
-          <FlexWidget
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: 5,
-              backgroundColor: trackColor,
-              marginRight: 7,
-            }}
-          />
-          <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
-            <TextWidget
-              text={showStreak ? `${trackName} · 🔥 ${streakDays}d` : trackName}
-              maxLines={1}
-              style={{ fontSize: 10.5, fontWeight: 'bold', color: palette.textMain }}
-            />
-            {showTimer ? (
-              <TextWidget
-                text={timerStr}
-                maxLines={1}
-                style={{ fontSize: 9.5, fontWeight: 'bold', color: isRunning ? accent : palette.textMuted }}
-              />
-            ) : null}
-          </FlexWidget>
-        </FlexWidget>
-
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <FlexWidget
-            clickAction="TOGGLE_TIMER"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: showAddBtn ? 6 : 0,
-            }}
-          >
-            <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10.5, fontWeight: 'bold', color: '#FFFFFF' }} />
-          </FlexWidget>
-
-          {showAddBtn ? <FloatingAddPill accent={accent} label="+ Add" /> : null}
-        </FlexWidget>
-      </FlexWidget>
-
-      {/* Middle Row: Progress Ring + Tasks/Routines/Reminders (✕ / ✓) */}
-      <FlexWidget
-        style={{
-          width: 'match_parent',
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginVertical: 5,
-          flex: 1,
-        }}
-      >
-        {showRing ? (
-          <FlexWidget
-            style={{
-              width: 74,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: palette.cardBg,
-              borderRadius: 15,
-              paddingVertical: 5,
-              paddingHorizontal: 4,
-              borderWidth: 1,
-              borderColor: palette.border,
-              marginRight: 8,
-            }}
-          >
-            <SvgWidget svg={ringSvg} style={{ width: 42, height: 42 }} />
-            <TextWidget
-              text={`${loggedHours}/${targetHours}h`}
-              maxLines={1}
-              style={{ fontSize: 9, fontWeight: 'bold', color: palette.textMain, marginTop: 2 }}
-            />
-          </FlexWidget>
-        ) : null}
-
-        {showTasks ? (
-          <FlexWidget style={{ flex: 1, flexDirection: 'column', justifyContent: 'center' }}>
-            {classicTasks.length === 0 ? (
-              renderAttractiveEmptyBox(true)
-            ) : (
-              classicTasks.map((task, idx) => (
-                <ActionableFeedRow
-                  key={`wt-${task.id || idx}`}
-                  task={task}
-                  recessedBg={palette.recessedBg}
-                  borderCol={palette.border}
-                  textMain={palette.textMain}
-                  textMuted={palette.textMuted}
-                  isLast={idx === classicTasks.length - 1}
-                  compact
-                />
-              ))
-            )}
-          </FlexWidget>
-        ) : null}
-      </FlexWidget>
-
-      {/* Bottom Row: Reactive Smiley + Exam Readiness (if exam exists & enabled) OR 7D Focus Growth + Customize */}
-      <FlexWidget
-        style={{
-          width: 'match_parent',
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        {showSmiley ? (
-          <FlexWidget style={{ marginRight: 7 }}>
-            <SmileyCompanionTile
-              smileySvg={smileySvg}
-              companionImg={companionImg}
-              customIconUri={customIconUri}
-              mood={smileyMood}
-              cardBg={palette.cardBg}
-              borderCol={palette.border}
-              textMuted={palette.textMuted}
-              compact
-            />
-          </FlexWidget>
-        ) : null}
-
-        {showExam && primaryExam ? (
-          <ExamCountdownWidgetBlock
-            exam={primaryExam}
-            accent={accent}
-            cardBg={palette.cardBg}
-            recessedBg={palette.recessedBg}
-            borderCol={palette.border}
-            textMain={palette.textMain}
-            textMuted={palette.textMuted}
-          />
-        ) : showGraph ? (
-          <LiveGraphBlock
-            graphInfo={activeGraphInfo}
-            graphSvg={graphSvg}
-            cardBg={palette.cardBg}
-            borderCol={palette.border}
-            textMuted={palette.textMuted}
-            accent={accent}
-            compact
-          />
-        ) : (
-          <FlexWidget style={{ flex: 1 }} />
-        )}
-
-        <FlexWidget
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: 'amgfocusflow://screen/WidgetStudio' }}
-          style={{
-            marginLeft: 6,
-            backgroundColor: palette.recessedBg,
-            borderRadius: 12,
-            paddingHorizontal: 8,
-            paddingVertical: 6,
-            borderWidth: 1,
-            borderColor: palette.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <TextWidget text="⚙" style={{ fontSize: 12, fontWeight: 'bold', color: palette.textMuted }} />
-        </FlexWidget>
-      </FlexWidget>
-
-      {cfg.showTicker !== false && cfg.tickerText ? (
-        <FlexWidget
-          style={{
-            width: 'match_parent',
-            marginTop: 5,
-            backgroundColor: palette.recessedBg,
-            borderRadius: 999,
-            paddingHorizontal: 8,
-            paddingVertical: 3,
-            borderWidth: 1,
-            borderColor: palette.border,
-          }}
-        >
-          <TextWidget
-            text={`✨ ${String(cfg.tickerText)}`}
-            maxLines={1}
-            style={{ fontSize: 8.5, fontWeight: 'bold', color: accent }}
-          />
-        </FlexWidget>
-      ) : null}
+      {blockOrder.map((key) => slotMap[key] || null)}
     </TexturedWidgetSurface>
   );
 }

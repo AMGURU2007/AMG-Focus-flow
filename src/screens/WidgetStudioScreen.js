@@ -56,21 +56,52 @@ import {
 import {
   STICKY_PAPER_COLORS,
   STICKY_PAPER_STYLES,
+  getPaperColorMeta,
 } from '../widget/stickyPaperPresets';
 import {
+  DAILY_WIDGET_QUOTES,
   DEFAULT_WIDGET_BLOCK_ORDER,
   DEFAULT_WIDGET_CONFIG,
   STICKY_SIZE_PRESETS,
+  WIDGET_COLOR_HARMONIES,
   WIDGET_COLOR_PATTERNS,
   WIDGET_CUSTOM_SIZES,
+  WIDGET_ICON_SHAPES,
+  WIDGET_ICON_SIZES,
+  WIDGET_LAYOUT_PRESETS,
   WIDGET_SURFACE_STYLES,
   WIDGET_TEMPLATES,
+  WIDGET_TICKER_MODES,
   buildWidgetSnapshot,
   pickPinnedStickyNote,
   pinAndroidWidget,
   refreshAllPinnedWidgetsFromDb,
   resolveFocusWidgetNameForSize,
 } from '../widget/widgetBridge';
+
+const PRO_COLOR_TARGETS = [
+  { key: 'bg', label: 'Background' },
+  { key: 'cardBg', label: 'Cards' },
+  { key: 'accent', label: 'Accent' },
+  { key: 'textMain', label: 'Main Text' },
+  { key: 'textMuted', label: 'Subtext' },
+  { key: 'ringFill', label: 'Ring Fill' },
+  { key: 'ringTrack', label: 'Ring Track' },
+  { key: 'graphBar', label: 'Graph Bars' },
+  { key: 'border', label: 'Border' },
+  { key: 'tickerBg', label: 'Ticker Bg' },
+  { key: 'tickerText', label: 'Ticker Ink' },
+];
+
+const QUICK_PRO_SWATCHES = [
+  '#FFFFFF', '#FFFDF7', '#FEF3C7', '#FCE7F3', '#E0F2FE', '#DCFCE7', '#EDE9FE',
+  '#FF5A36', '#D97706', '#10B981', '#2DD4BF', '#3B82F6', '#8B5CF6', '#EC4899',
+  '#181A20', '#0C2836', '#131320', '#0B1D1A', '#422006', '#0F172A', '#94A3B8',
+];
+
+const PRIMARY_STICKY_STYLES_STUDIO = STICKY_PAPER_STYLES.filter((s) =>
+  ['executive', 'index_card', 'polaroid', 'dark_slate', 'pushpin'].includes(s.id)
+);
 
 const TICKER_PHRASE_PRESETS = [
   'Focus deeply today • Small wins build mastery • Keep your streak glowing',
@@ -161,55 +192,93 @@ const MODULAR_BLOCK_TOGGLES = [
   { key: 'showAddBtn', label: 'Floating + Add Dropdown Pill' },
 ];
 
-function MiniRingPreview({ ratio = 0.53, color = '#FF5A36', trackBg = '#DCE2EC', size = 48, stroke = 5 }) {
+function MiniRingPreview({ ratio = 0.53, color = '#FF5A36', trackBg = '#DCE2EC', textColor = '#0F172A', size = 48, stroke = 5 }) {
+  const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+  const pct = Math.round(clamped * 100);
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   return (
-    <Svg width={size} height={size}>
-      <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={trackBg} strokeWidth={stroke} fill="none" />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={circ * (1 - Math.max(0, Math.min(1, ratio)))}
-          fill="none"
-        />
-      </G>
-    </Svg>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size}>
+        <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
+          <Circle cx={size / 2} cy={size / 2} r={r} stroke={trackBg} strokeWidth={stroke} fill="none" />
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke={color}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${circ} ${circ}`}
+            strokeDashoffset={circ * (1 - clamped)}
+            fill="none"
+          />
+        </G>
+      </Svg>
+      <Text style={{ position: 'absolute', fontSize: Math.round(size * 0.25), fontWeight: '800', color: textColor }}>
+        {pct}%
+      </Text>
+    </View>
   );
 }
 
-function AnimatedSmileyPreview({ accent = '#FF5A36', mood = 'happy', companionId = 'study_book', customIconUri = '', state = 'idle', onTap }) {
-  const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : state === 'focus' ? '⚡ Focus' : '😊 Ready';
-  const captionCol = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : '#64748B';
+function AnimatedSmileyPreview({
+  accent = '#FF5A36',
+  mood = 'happy',
+  companionId = 'study_book',
+  customIconUri = '',
+  iconShape = 'squircle',
+  iconSizeDp = 42,
+  iconBorderRing = true,
+  showIconCaption = true,
+  iconCaption = '',
+  state = 'idle',
+  mutedColor = '#64748B',
+  onTap,
+}) {
+  const defaultCap = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : state === 'focus' ? '⚡ Focus' : '😊 Ready';
+  const caption = String(iconCaption || '').trim() || defaultCap;
+  const captionCol = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : mutedColor;
+  const sz = Math.max(30, Math.min(54, Number(iconSizeDp) || 42));
+  const rad = iconShape === 'circle' ? sz / 2 : WIDGET_ICON_SHAPES.find((s) => s.id === iconShape)?.radius ?? 13;
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onTap} style={{ alignItems: 'center' }}>
-      {customIconUri ? (
-        <Image
-          source={{ uri: customIconUri }}
-          resizeMode="cover"
-          style={{ width: 42, height: 42, borderRadius: 12, borderWidth: 1, borderColor: accent }}
-        />
-      ) : (
-        <CompanionMascot
-          companionId={companionId}
-          mood={mood}
-          state={state}
-          accent={accent}
-          size={44}
-          showPulseRing={state === 'focus'}
-          onPress={onTap}
-        />
-      )}
-      <Text style={{ fontSize: 8.5, fontWeight: '800', color: captionCol, marginTop: -1 }}>
-        {caption}
-      </Text>
+      <View
+        style={{
+          width: sz + (iconBorderRing ? 4 : 0),
+          height: sz + (iconBorderRing ? 4 : 0),
+          borderRadius: iconShape === 'circle' ? (sz + 4) / 2 : rad + 2,
+          borderWidth: iconBorderRing ? 1.6 : 0,
+          borderColor: accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        {customIconUri ? (
+          <Image
+            source={{ uri: customIconUri }}
+            resizeMode="cover"
+            style={{ width: sz, height: sz, borderRadius: rad }}
+          />
+        ) : (
+          <CompanionMascot
+            companionId={companionId}
+            mood={mood}
+            state={state}
+            accent={accent}
+            size={sz}
+            showPulseRing={false}
+            onPress={onTap}
+          />
+        )}
+      </View>
+      {showIconCaption ? (
+        <Text style={{ fontSize: 8.5, fontWeight: '800', color: captionCol, marginTop: 2 }}>
+          {caption}
+        </Text>
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -329,6 +398,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
   const [previewMood, setPreviewMood] = useState(settings.smiley_mood || 'happy');
   const [toastBanner, setToastBanner] = useState('');
   const [widgetIconCat, setWidgetIconCat] = useState('All');
+  const [proColorTarget, setProColorTarget] = useState('bg');
 
   const sliderWidthRef = useRef(220);
 
@@ -343,24 +413,24 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
   const [stickyStyle, setStickyStyle] = useState(() => {
     try {
       return {
-        color: '#FEF08A',
-        fontStyle: 'bold',
+        color: '#FEF3C7',
+        fontStyle: 'clean',
         size: 'medium',
         sizePreset: 'small_2x2',
-        transparency: 'frosted',
+        transparency: 'solid',
         roundness: 'rounded',
-        paperStyle: 'curled',
+        paperStyle: 'executive',
         ...JSON.parse(settings.sticky_widget_style_json || '{}'),
       };
     } catch {
       return {
-        color: '#FEF08A',
-        fontStyle: 'bold',
+        color: '#FEF3C7',
+        fontStyle: 'clean',
         size: 'medium',
         sizePreset: 'small_2x2',
-        transparency: 'frosted',
+        transparency: 'solid',
         roundness: 'rounded',
-        paperStyle: 'curled',
+        paperStyle: 'executive',
       };
     }
   });
@@ -487,12 +557,15 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
     showToast('Custom widget icon removed');
   };
 
-  const accent = (config.customAccent || theme.accent || '#FF5A36').slice(0, 7);
-  const opacityVal = Number.isFinite(Number(config.opacity)) ? Number(config.opacity) : 0.86;
-  const radiusVal = Number(config.cornerRadius) || 26;
+  const proColors = config.proColors && typeof config.proColors === 'object' ? config.proColors : {};
+  const accent = (proColors.accent || config.customAccent || theme.accent || '#FF5A36').slice(0, 7);
+  const opacityVal = Number.isFinite(Number(config.opacity)) ? Number(config.opacity) : 0.92;
+  const radiusVal = Math.max(14, Math.min(36, Number(config.cornerRadius) || 24));
+  const innerPaddingVal = Math.max(6, Math.min(14, Number(config.innerPaddingDp) || 8));
+  const fontScaleVal = Math.max(0.85, Math.min(1.18, (Number(config.fontScalePct) || 100) / 100));
   const usePhotoPreview = surfaceStyle === 'custom_photo' && Boolean(bgPhotoUri);
 
-  const previewPalette = resolveModularWidgetPalette({
+  const basePreviewPalette = resolveModularWidgetPalette({
     surfaceStyle: usePhotoPreview ? 'custom_photo' : surfaceStyle,
     isDark: theme.isDark,
     opacity: opacityVal,
@@ -500,6 +573,21 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
     photoOverlayMode: bgOverlayMode,
     photoOverlayOpacity: bgOverlayOpacity,
   });
+
+  const previewPalette = {
+    ...basePreviewPalette,
+    bg: proColors.bg || basePreviewPalette.bg,
+    cardBg: proColors.cardBg || basePreviewPalette.cardBg,
+    recessedBg: proColors.cardBg || basePreviewPalette.recessedBg,
+    textMain: proColors.textMain || basePreviewPalette.textMain,
+    textMuted: proColors.textMuted || basePreviewPalette.textMuted,
+    ringFill: proColors.ringFill || accent,
+    ringTrack: proColors.ringTrack || basePreviewPalette.ringTrack,
+    graphBar: proColors.graphBar || accent,
+    border: proColors.border || basePreviewPalette.border,
+    tickerBg: proColors.tickerBg || basePreviewPalette.recessedBg,
+    tickerText: proColors.tickerText || accent,
+  };
 
   const now = new Date();
   const liveFeed = buildWidgetActiveFeed(
@@ -713,256 +801,322 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
       ? COMPANION_OPTIONS
       : COMPANION_OPTIONS.filter((c) => c.category === widgetIconCat);
 
+  const iconShapeVal = config.iconShape || 'squircle';
+  const iconSizeVal = Math.max(30, Math.min(54, Number(config.iconSizeDp) || 44));
+  const iconBorderRingVal = config.iconBorderRing !== false;
+  const showIconCaptionVal = config.showIconCaption !== false;
+  const iconCaptionVal = String(config.iconCaption || '');
+  const swapMiddleLR = Boolean(config.swapMiddleLR);
+  const swapBottomLR = Boolean(config.swapBottomLR);
+  const tickerModeVal = config.tickerMode || 'single';
+  const resolvedPreviewTicker =
+    tickerModeVal === 'daily_quote'
+      ? DAILY_WIDGET_QUOTES[Math.floor(Date.now() / 86400000) % DAILY_WIDGET_QUOTES.length]
+      : config.tickerText || TICKER_PHRASE_PRESETS[0];
+
   const renderHeaderBlock = () => (
-    <View key="blk-header" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
-      <View style={{ flex: 1, marginRight: 8 }}>
-        <Text style={{ fontSize: 11, fontWeight: '800', color: previewPalette.textMain }} numberOfLines={1}>
-          {trackName} {config.showStreak ? `· 🔥 ${analytics.streakDays}d` : ''}
-        </Text>
-        {config.showTimer ? (
-          <Text style={{ fontSize: 10, fontWeight: '700', color: accent }}>
-            {isTimerRunning ? '01:15:22 · Active' : '00:00:00 · Ready'}
+    <View key="blk-header" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 6 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: accent, marginRight: 6 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 10.5 * fontScaleVal, fontWeight: '800', color: previewPalette.textMain }} numberOfLines={1}>
+            {trackName} {config.showStreak ? `· 🔥 ${analytics.streakDays}d` : ''}
           </Text>
-        ) : null}
+          {config.showTimer ? (
+            <Text style={{ fontSize: 9.5 * fontScaleVal, fontWeight: '700', color: isTimerRunning ? accent : previewPalette.textMuted }}>
+              {isTimerRunning ? '01:15:22 · Active' : '00:00:00 · Ready'}
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {previewSize === '4x2' && config.showSmiley ? (
-          <AnimatedSmileyPreview
-            accent={accent}
-            mood={previewMood}
-            companionId={companionId}
-            customIconUri={config.customWidgetIconUri || ''}
-            state={isTimerRunning ? 'focus' : 'idle'}
-            onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
-          />
-        ) : null}
-        <View style={[styles.playPreview, { width: 30, height: 30, borderRadius: 15, backgroundColor: accent }]}>
-          <Ionicons name={isTimerRunning ? 'pause' : 'play'} size={12} color="#FFFFFF" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: previewPalette.cardBg,
+            borderWidth: 1,
+            borderColor: previewPalette.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="settings-outline" size={12} color={previewPalette.textMuted} />
+        </View>
+        <View style={[styles.playPreview, { width: 28, height: 28, borderRadius: 14, backgroundColor: accent }]}>
+          <Ionicons name={isTimerRunning ? 'pause' : 'play'} size={11} color="#FFFFFF" />
         </View>
         {config.showAddBtn !== false ? (
-          <View style={[styles.addPillPreview, { backgroundColor: accent }]}>
-            <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>+ Add</Text>
+          <View style={[styles.addPillPreview, { backgroundColor: accent, paddingHorizontal: 9, paddingVertical: 5 }]}>
+            <Text style={{ fontSize: 9.5 * fontScaleVal, fontWeight: '800', color: '#FFFFFF' }}>+ Add</Text>
           </View>
         ) : null}
       </View>
     </View>
   );
 
-  const renderMainBlock = () => (
-    <View key="blk-main" style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 7 }}>
-      {config.showRing ? (
+  const renderMainBlock = () => {
+    const ringEl = config.showRing ? (
+      <View
+        key="p-ring"
+        style={{
+          width: 72,
+          alignItems: 'center',
+          backgroundColor: previewPalette.cardBg,
+          borderRadius: 14,
+          paddingVertical: 5,
+          paddingHorizontal: 3,
+          borderWidth: 1,
+          borderColor: previewPalette.border,
+        }}
+      >
+        <MiniRingPreview
+          ratio={primaryProg.ratio || 0.52}
+          color={previewPalette.ringFill}
+          trackBg={previewPalette.ringTrack}
+          textColor={previewPalette.textMain}
+          size={42}
+          stroke={5}
+        />
+        <Text style={{ fontSize: 8.5 * fontScaleVal, fontWeight: '800', color: previewPalette.textMain, marginTop: 2 }}>
+          {primaryProg.loggedHours}/{primaryProg.targetHours}h
+        </Text>
+      </View>
+    ) : null;
+
+    const tasksEl = config.showTasks ? (
+      <View key="p-tasks" style={{ flex: 1, gap: 4 }}>
+        {previewEmptyMode || sampleFeed.length === 0 ? (
+          <View
+            style={{
+              backgroundColor: previewPalette.cardBg,
+              borderRadius: 12,
+              paddingHorizontal: 8,
+              paddingVertical: 7,
+              borderWidth: 1,
+              borderColor: previewPalette.border,
+            }}
+          >
+            <Text style={{ fontSize: 10 * fontScaleVal, fontWeight: '800', color: previewPalette.textMain }}>
+              Fresh day — ready to shine!
+            </Text>
+            <Text style={{ fontSize: 8.5 * fontScaleVal, color: previewPalette.textMuted, marginTop: 1, marginBottom: 5 }}>
+              Plan Top 3 or start a sprint
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#FFFFFF' }}>+ Add</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setHiddenDemoIds({});
+                  setPreviewEmptyMode(false);
+                }}
+                style={{
+                  backgroundColor: previewPalette.recessedBg,
+                  borderRadius: 999,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderWidth: 1,
+                  borderColor: previewPalette.border,
+                }}
+              >
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: previewPalette.textMain }}>
+                  ▶ Start
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          sampleFeed.slice(0, 2).map((item) => (
+            <View
+              key={item.id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: previewPalette.recessedBg,
+                borderRadius: 10,
+                paddingHorizontal: 5,
+                paddingVertical: 4,
+                borderWidth: 1,
+                borderColor: previewPalette.border,
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => handlePreviewMiss(item)}
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  backgroundColor: 'rgba(239,68,68,0.16)',
+                  borderWidth: 1,
+                  borderColor: '#EF4444',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#EF4444' }}>✕</Text>
+              </TouchableOpacity>
+
+              <Text numberOfLines={1} style={{ fontSize: 9.5 * fontScaleVal, fontWeight: '700', color: previewPalette.textMain, flex: 1 }}>
+                {item.badge} {item.dueTime ? `${item.dueTime} ` : ''}{item.title}
+              </Text>
+
+              <TouchableOpacity
+                onPress={() => handlePreviewComplete(item)}
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  backgroundColor: '#10B981',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF' }}>✓</Text>
+              </TouchableOpacity>
+            </View>
+          ))
+        )}
+      </View>
+    ) : null;
+
+    return (
+      <View key="blk-main" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        {swapMiddleLR ? [tasksEl, ringEl] : [ringEl, tasksEl]}
+      </View>
+    );
+  };
+
+  const renderFooterBlock = () => {
+    if (previewSize !== '4x3' || !(config.showSmiley || config.showGraph || (config.showExam && primaryExam))) {
+      return null;
+    }
+
+    const iconEl = config.showSmiley ? (
+      <View
+        key="p-icon"
+        style={{
+          backgroundColor: previewPalette.cardBg,
+          borderRadius: 14,
+          paddingHorizontal: 7,
+          paddingVertical: 5,
+          borderWidth: 1,
+          borderColor: previewPalette.border,
+        }}
+      >
+        <AnimatedSmileyPreview
+          accent={accent}
+          mood={previewMood}
+          companionId={companionId}
+          customIconUri={config.customWidgetIconUri || ''}
+          iconShape={iconShapeVal}
+          iconSizeDp={iconSizeVal}
+          iconBorderRing={iconBorderRingVal}
+          showIconCaption={showIconCaptionVal}
+          iconCaption={iconCaptionVal}
+          mutedColor={previewPalette.textMuted}
+          state={isTimerRunning ? 'focus' : 'idle'}
+          onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
+        />
+      </View>
+    ) : null;
+
+    const insightEl =
+      config.showExam && primaryExam ? (
         <View
+          key="p-insight"
           style={{
-            width: 74,
-            alignItems: 'center',
+            flex: 1,
             backgroundColor: previewPalette.cardBg,
-            borderRadius: 15,
+            borderRadius: 14,
+            paddingHorizontal: 9,
+            paddingVertical: 7,
+            borderWidth: 1,
+            borderColor: previewPalette.border,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+            <Text numberOfLines={1} style={{ fontSize: 9.5 * fontScaleVal, fontWeight: '800', color: previewPalette.textMain, flex: 1 }}>
+              🎓 {primaryExam.title}
+            </Text>
+            <Text style={{ fontSize: 8.5 * fontScaleVal, fontWeight: '800', color: accent }}>
+              {primaryExam.daysLeft <= 0 ? 'Today' : `${primaryExam.daysLeft}d`} · {primaryExam.readinessPct}%
+            </Text>
+          </View>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: previewPalette.ringTrack, overflow: 'hidden' }}>
+            <View style={{ height: '100%', width: `${Math.max(5, primaryExam.readinessPct)}%`, backgroundColor: '#10B981' }} />
+          </View>
+        </View>
+      ) : config.showGraph ? (
+        <View
+          key="p-insight"
+          style={{
+            flex: 1,
+            backgroundColor: previewPalette.cardBg,
+            borderRadius: 14,
+            paddingHorizontal: 9,
             paddingVertical: 6,
             borderWidth: 1,
             borderColor: previewPalette.border,
           }}
         >
-          <MiniRingPreview
-            ratio={primaryProg.ratio || 0.52}
-            color={accent}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+            <Text style={{ fontSize: 8.5 * fontScaleVal, fontWeight: '800', color: previewPalette.textMuted }}>
+              {growthData.title}
+            </Text>
+            <Text style={{ fontSize: 8.5 * fontScaleVal, fontWeight: '800', color: accent }}>
+              {growthData.primaryValue} ({growthData.deltaLabel})
+            </Text>
+          </View>
+          <LiveGraphPreview
+            graphInfo={growthData}
+            accent={previewPalette.graphBar}
             trackBg={previewPalette.ringTrack}
-            size={44}
-            stroke={5}
+            width={154}
+            height={28}
           />
-          <Text style={{ fontSize: 9, fontWeight: '800', color: previewPalette.textMain, marginTop: 2 }}>
-            {primaryProg.loggedHours}/{primaryProg.targetHours}h
-          </Text>
         </View>
-      ) : null}
+      ) : null;
 
-      {config.showTasks ? (
-        <View style={{ flex: 1, gap: 5 }}>
-          {previewEmptyMode || sampleFeed.length === 0 ? (
-            <View
-              style={{
-                backgroundColor: previewPalette.cardBg,
-                borderRadius: 12,
-                paddingHorizontal: 9,
-                paddingVertical: 8,
-                borderWidth: 1,
-                borderColor: previewPalette.border,
-              }}
-            >
-              <Text style={{ fontSize: 10.5, fontWeight: '800', color: previewPalette.textMain }}>
-                Fresh day — ready to shine!
-              </Text>
-              <Text style={{ fontSize: 9, color: previewPalette.textMuted, marginTop: 1, marginBottom: 6 }}>
-                Plan your Top 3 or start a sprint
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
-                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF' }}>+ Add Task</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    setHiddenDemoIds({});
-                    setPreviewEmptyMode(false);
-                  }}
-                  style={{
-                    backgroundColor: previewPalette.recessedBg,
-                    borderRadius: 999,
-                    paddingHorizontal: 9,
-                    paddingVertical: 4,
-                    borderWidth: 1,
-                    borderColor: previewPalette.border,
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: '800', color: previewPalette.textMain }}>
-                    ▶ Start 25m
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            sampleFeed.slice(0, 2).map((item) => (
-              <View
-                key={item.id}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  backgroundColor: previewPalette.recessedBg,
-                  borderRadius: 10,
-                  paddingHorizontal: 6,
-                  paddingVertical: 4,
-                  borderWidth: 1,
-                  borderColor: previewPalette.border,
-                }}
-              >
-                <TouchableOpacity
-                  onPress={() => handlePreviewMiss(item)}
-                  style={{
-                    width: 19,
-                    height: 19,
-                    borderRadius: 10,
-                    backgroundColor: 'rgba(239,68,68,0.16)',
-                    borderWidth: 1,
-                    borderColor: '#EF4444',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#EF4444' }}>✕</Text>
-                </TouchableOpacity>
-
-                <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: '700', color: previewPalette.textMain, flex: 1 }}>
-                  {item.badge} {item.dueTime ? `${item.dueTime} ` : ''}{item.title}
-                </Text>
-
-                <TouchableOpacity
-                  onPress={() => handlePreviewComplete(item)}
-                  style={{
-                    width: 19,
-                    height: 19,
-                    borderRadius: 10,
-                    backgroundColor: '#10B981',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFFFFF' }}>✓</Text>
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
-        </View>
-      ) : null}
-    </View>
-  );
-
-  const renderFooterBlock = () =>
-    previewSize === '4x3' && (config.showSmiley || config.showGraph || (config.showExam && primaryExam)) ? (
-      <View key="blk-footer" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 7 }}>
-        {config.showSmiley ? (
-          <View
-            style={{
-              backgroundColor: previewPalette.cardBg,
-              borderRadius: 15,
-              paddingHorizontal: 8,
-              paddingVertical: 5,
-              borderWidth: 1,
-              borderColor: previewPalette.border,
-            }}
-          >
-            <AnimatedSmileyPreview
-              accent={accent}
-              mood={previewMood}
-              companionId={companionId}
-              customIconUri={config.customWidgetIconUri || ''}
-              state={isTimerRunning ? 'focus' : 'idle'}
-              onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
-            />
-          </View>
-        ) : null}
-
-        {config.showExam && primaryExam ? (
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: previewPalette.cardBg,
-              borderRadius: 15,
-              paddingHorizontal: 10,
-              paddingVertical: 8,
-              borderWidth: 1,
-              borderColor: previewPalette.border,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
-              <Text numberOfLines={1} style={{ fontSize: 9.5, fontWeight: '800', color: previewPalette.textMain, flex: 1 }}>
-                🎓 {primaryExam.title}
-              </Text>
-              <Text style={{ fontSize: 9, fontWeight: '800', color: accent }}>
-                {primaryExam.daysLeft <= 0 ? 'Today' : `${primaryExam.daysLeft}d`} · {primaryExam.readinessPct}%
-              </Text>
-            </View>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: previewPalette.recessedBg, overflow: 'hidden' }}>
-              <View style={{ height: '100%', width: `${Math.max(5, primaryExam.readinessPct)}%`, backgroundColor: '#10B981' }} />
-            </View>
-          </View>
-        ) : config.showGraph ? (
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: previewPalette.cardBg,
-              borderRadius: 15,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              borderWidth: 1,
-              borderColor: previewPalette.border,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
-              <Text style={{ fontSize: 8.5, fontWeight: '800', color: previewPalette.textMuted }}>
-                {growthData.title}
-              </Text>
-              <Text style={{ fontSize: 8.5, fontWeight: '800', color: accent }}>
-                {growthData.primaryValue} ({growthData.deltaLabel})
-              </Text>
-            </View>
-            <LiveGraphPreview
-              graphInfo={growthData}
-              accent={accent}
-              trackBg={previewPalette.ringTrack}
-            />
-          </View>
-        ) : null}
+    return (
+      <View key="blk-footer" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        {swapBottomLR ? [insightEl, iconEl] : [iconEl, insightEl]}
       </View>
-    ) : null;
+    );
+  };
 
   const renderTickerBlock = () =>
     config.showTicker !== false ? (
-      <View key="blk-ticker" style={{ marginBottom: 2 }}>
-        <RunningTickerPreview
-          text={config.tickerText || TICKER_PHRASE_PRESETS[0]}
-          accent={accent}
-          textColor={previewPalette.textMain}
-          bgColor={previewPalette.recessedBg}
-        />
+      <View key="blk-ticker" style={{ minHeight: tickerModeVal === 'wrap' ? 30 : 22, justifyContent: 'center' }}>
+        {tickerModeVal === 'wrap' ? (
+          <View
+            style={{
+              backgroundColor: previewPalette.tickerBg,
+              borderRadius: 12,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              borderWidth: 1,
+              borderColor: previewPalette.border,
+            }}
+          >
+            <Text
+              numberOfLines={2}
+              style={{ fontSize: 8.5 * fontScaleVal, fontWeight: '800', color: previewPalette.tickerText, textAlign: 'center' }}
+            >
+              ✨ {resolvedPreviewTicker}
+            </Text>
+          </View>
+        ) : (
+          <RunningTickerPreview
+            text={resolvedPreviewTicker}
+            accent={accent}
+            textColor={previewPalette.tickerText}
+            bgColor={previewPalette.tickerBg}
+          />
+        )}
       </View>
     ) : null;
 
@@ -973,9 +1127,10 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
         borderRadius: previewSize === '2x1' ? 999 : radiusVal,
         borderWidth: 1,
         borderColor: previewPalette.border,
-        padding: previewSize === '2x1' ? 10 : 13,
+        padding: previewSize === '2x1' ? 8 : innerPaddingVal,
         width: '100%',
-        minHeight: previewSize === '2x1' ? undefined : Math.min(260, Math.round(customHeightDp * 0.78)),
+        minHeight: previewSize === '2x1' ? undefined : Math.min(265, Math.round(customHeightDp * 0.85)),
+        justifyContent: 'space-between',
         overflow: 'hidden',
         position: 'relative',
       }}
@@ -1109,7 +1264,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           ]}
         >
           <Text style={[styles.previewTag, { color: theme.isDark ? '#94A3B8' : '#334155' }]}>
-            LIVE PREVIEW · {previewSize.toUpperCase()} · {surfaceStyle.replace('_', ' ').toUpperCase()}
+            LIVE PREVIEW · {previewSize.toUpperCase()} · {config.customWidthDp > 0 ? `${config.customWidthDp}dp` : `${customWidthPct}%`} × {customHeightDp}dp
           </Text>
 
           <View style={styles.sizeSwitcherRow}>
@@ -1519,6 +1674,116 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           </View>
         </NeuCard>
 
+        {/* Pro Color Deck (6 Curated Harmonies + Per-Element Color Picker) */}
+        <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>
+              Pro Color Deck (Every Element)
+            </Text>
+            {Object.keys(proColors).length > 0 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setConfig((p) => ({ ...p, proColors: {} }));
+                  showToast('Pro colors reset to preset');
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: theme.danger }}>Reset</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <Text style={{ fontSize: 10.5, color: theme.textMuted, marginBottom: 9 }}>
+            Apply a curated harmony in 1 tap, or paint any element individually.
+          </Text>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 7 }}>
+              {WIDGET_COLOR_HARMONIES.map((hm) => (
+                <TouchableOpacity
+                  key={hm.id}
+                  onPress={() => {
+                    setConfig((p) => ({ ...p, proColors: { ...hm.colors }, customAccent: hm.colors.accent }));
+                    showToast(`Harmony: ${hm.label}`);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 12,
+                    backgroundColor: hm.colors.bg,
+                    borderWidth: 1.5,
+                    borderColor: hm.colors.accent,
+                  }}
+                >
+                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: hm.colors.accent }} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: hm.colors.textMain }}>
+                    {hm.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+
+          <Text style={[styles.subLabel, { color: theme.textMuted }]}>Select Element to Paint</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 9 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {PRO_COLOR_TARGETS.map((tg) => {
+                const active = proColorTarget === tg.key;
+                const dotCol = proColors[tg.key] || previewPalette[tg.key] || accent;
+                return (
+                  <TouchableOpacity
+                    key={tg.key}
+                    onPress={() => setProColorTarget(tg.key)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 9,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: active ? theme.accent : theme.trackBg,
+                      borderWidth: 1,
+                      borderColor: active ? theme.accent : theme.accentBorderRecessed,
+                    }}
+                  >
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dotCol, borderWidth: 1, borderColor: 'rgba(15,23,42,0.2)' }} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: active ? '#FFFFFF' : theme.text }}>
+                      {tg.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 8 }}>
+            {QUICK_PRO_SWATCHES.map((hex) => {
+              const sel = String(proColors[proColorTarget] || '').toUpperCase() === hex.toUpperCase();
+              return (
+                <TouchableOpacity
+                  key={`pw-${hex}`}
+                  onPress={() =>
+                    setConfig((p) => ({
+                      ...p,
+                      proColors: { ...(p.proColors || {}), [proColorTarget]: hex },
+                      ...(proColorTarget === 'accent' ? { customAccent: hex } : {}),
+                    }))
+                  }
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: hex,
+                    borderWidth: sel ? 2.5 : 1,
+                    borderColor: sel ? theme.accent : 'rgba(100,116,139,0.35)',
+                  }}
+                />
+              );
+            })}
+          </View>
+        </NeuCard>
+
         {/* All 22 Widget Icons / Companions (Birds, Flowers, Trees, Heritage, Mascots) */}
         <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 12 }}>
           <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
@@ -1576,6 +1841,100 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
                 <Ionicons name="trash-outline" size={13} color="#EF4444" />
               </TouchableOpacity>
             ) : null}
+          </View>
+
+          {/* Icon Frame Shape, Size, Border Ring & Caption Controls */}
+          <View style={{ backgroundColor: theme.trackBg, borderRadius: 14, padding: 10, marginBottom: 10, gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              {WIDGET_ICON_SHAPES.map((sh) => {
+                const sel = iconShapeVal === sh.id;
+                return (
+                  <TouchableOpacity
+                    key={sh.id}
+                    onPress={() => setConfig((p) => ({ ...p, iconShape: sh.id }))}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 5,
+                      borderRadius: 9,
+                      alignItems: 'center',
+                      backgroundColor: sel ? theme.accent : theme.surfaceElevated,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                      {sh.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+              {WIDGET_ICON_SIZES.map((sz) => {
+                const sel = Math.abs(iconSizeVal - sz.dp) <= 4;
+                return (
+                  <TouchableOpacity
+                    key={sz.id}
+                    onPress={() => setConfig((p) => ({ ...p, iconSizeDp: sz.dp }))}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 5,
+                      borderRadius: 9,
+                      alignItems: 'center',
+                      backgroundColor: sel ? theme.accent : theme.surfaceElevated,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                      {sz.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity
+                onPress={() => setConfig((p) => ({ ...p, iconBorderRing: p.iconBorderRing === false }))}
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                  borderRadius: 9,
+                  backgroundColor: iconBorderRingVal ? theme.accentSoft : theme.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: iconBorderRingVal ? theme.accent : 'transparent',
+                }}
+              >
+                <Text style={{ fontSize: 9.5, fontWeight: '800', color: iconBorderRingVal ? theme.accent : theme.textMuted }}>
+                  Ring {iconBorderRingVal ? 'ON' : 'OFF'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput
+                value={iconCaptionVal}
+                onChangeText={(txt) => setConfig((p) => ({ ...p, iconCaption: txt.slice(0, 12) }))}
+                placeholder="Optional icon label (e.g., Focus!)"
+                placeholderTextColor={theme.textSoft}
+                style={{
+                  flex: 1,
+                  backgroundColor: theme.surfaceElevated,
+                  borderRadius: 9,
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: theme.text,
+                }}
+              />
+              <TouchableOpacity
+                onPress={() => setConfig((p) => ({ ...p, showIconCaption: p.showIconCaption === false }))}
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 6,
+                  borderRadius: 9,
+                  backgroundColor: showIconCaptionVal ? theme.accentSoft : theme.surfaceElevated,
+                }}
+              >
+                <Text style={{ fontSize: 9.5, fontWeight: '800', color: showIconCaptionVal ? theme.accent : theme.textMuted }}>
+                  Label {showIconCaptionVal ? 'ON' : 'OFF'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 9 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -1635,10 +1994,10 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           </View>
         </NeuCard>
 
-        {/* Custom Size Controls (Minimize / Maximize / Width % / Height dp) */}
+        {/* Custom Size Controls (Exact Numeric Values + Quick Presets) */}
         <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 12 }}>
           <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 8 }]}>
-            Custom Widget Size (Minimize / Maximize)
+            Custom Widget Size (Type Exact Values)
           </Text>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
             {WIDGET_CUSTOM_SIZES.map((sz) => {
@@ -1648,7 +2007,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
                   key={sz.id}
                   onPress={() => {
                     handleSelectPreviewSize(sz.previewSize);
-                    setConfig((p) => ({ ...p, customWidthPct: sz.widthPct, customHeightDp: sz.heightDp }));
+                    setConfig((p) => ({ ...p, customWidthPct: sz.widthPct, customHeightDp: sz.heightDp, customWidthDp: 0 }));
                   }}
                   style={{
                     flex: 1,
@@ -1668,48 +2027,121 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             })}
           </View>
 
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1, backgroundColor: theme.trackBg, borderRadius: 12, padding: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <TouchableOpacity
-                onPress={() => setConfig((p) => ({ ...p, customWidthPct: Math.max(68, (Number(p.customWidthPct) || 100) - 6) }))}
-                style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: theme.surfaceElevated, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Ionicons name="remove" size={14} color={theme.text} />
-              </TouchableOpacity>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.text }}>W {customWidthPct}%</Text>
-              <TouchableOpacity
-                onPress={() => setConfig((p) => ({ ...p, customWidthPct: Math.min(100, (Number(p.customWidthPct) || 100) + 6) }))}
-                style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Ionicons name="add" size={14} color={theme.accent} />
-              </TouchableOpacity>
-            </View>
-            <View style={{ flex: 1, backgroundColor: theme.trackBg, borderRadius: 12, padding: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <TouchableOpacity
-                onPress={() => setConfig((p) => ({ ...p, customHeightDp: Math.max(72, (Number(p.customHeightDp) || 200) - 20) }))}
-                style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: theme.surfaceElevated, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Ionicons name="remove" size={14} color={theme.text} />
-              </TouchableOpacity>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.text }}>H {customHeightDp}dp</Text>
-              <TouchableOpacity
-                onPress={() => setConfig((p) => ({ ...p, customHeightDp: Math.min(310, (Number(p.customHeightDp) || 200) + 20) }))}
-                style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Ionicons name="add" size={14} color={theme.accent} />
-              </TouchableOpacity>
-            </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[
+              { label: 'Width %', key: 'customWidthPct', min: 68, max: 100, val: customWidthPct },
+              { label: 'Height dp', key: 'customHeightDp', min: 72, max: 320, val: customHeightDp },
+              { label: 'Radius dp', key: 'cornerRadius', min: 14, max: 36, val: radiusVal },
+              { label: 'Pad dp', key: 'innerPaddingDp', min: 6, max: 14, val: innerPaddingVal },
+              { label: 'Font %', key: 'fontScalePct', min: 85, max: 118, val: Math.round(fontScaleVal * 100) },
+            ].map((fld) => (
+              <View key={fld.key} style={{ width: '31%', flexGrow: 1, backgroundColor: theme.trackBg, borderRadius: 11, padding: 7 }}>
+                <Text style={{ fontSize: 9.5, fontWeight: '800', color: theme.textMuted, marginBottom: 3 }}>
+                  {fld.label}
+                </Text>
+                <TextInput
+                  keyboardType="number-pad"
+                  value={String(fld.val)}
+                  onChangeText={(txt) => {
+                    const num = parseInt(txt.replace(/[^0-9]/g, ''), 10);
+                    if (Number.isNaN(num)) return;
+                    const clamped = Math.max(fld.min, Math.min(fld.max, num));
+                    setConfig((p) => ({ ...p, [fld.key]: clamped }));
+                  }}
+                  style={{
+                    backgroundColor: theme.surfaceElevated,
+                    borderRadius: 8,
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    fontSize: 12,
+                    fontWeight: '800',
+                    color: theme.text,
+                    textAlign: 'center',
+                  }}
+                />
+              </View>
+            ))}
           </View>
         </NeuCard>
 
-        {/* Rearrange Widget Elements (Move ▲ / ▼ & Running Motivational Text) */}
+        {/* Rearrange Widget Elements (Presets + ▲/▼ + Swap L/R + Running Text) */}
         <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 12 }}>
           <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
-            Rearrange Widget Elements & Running Text
+            Rearrange Elements (Synced Live on Phone!)
           </Text>
           <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 9 }}>
-            Move any section up or down — preview rearranges live before you tap Apply!
+            Move Icon/Lotus to top, Ring to bottom, or swap Left &amp; Right — mirrors 1:1 on your Android home screen!
           </Text>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {WIDGET_LAYOUT_PRESETS.map((lp) => {
+                const active = config.layoutPreset === lp.id;
+                return (
+                  <TouchableOpacity
+                    key={lp.id}
+                    onPress={() => {
+                      setConfig((p) => ({
+                        ...p,
+                        layoutPreset: lp.id,
+                        blockOrder: [...lp.blockOrder],
+                        swapMiddleLR: lp.swapMiddleLR,
+                        swapBottomLR: lp.swapBottomLR,
+                      }));
+                      showToast(`Layout: ${lp.label}`);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 11,
+                      backgroundColor: active ? theme.accent : theme.trackBg,
+                      borderWidth: 1,
+                      borderColor: active ? theme.accent : theme.accentBorderRecessed,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: active ? '#FFFFFF' : theme.text }}>
+                      {lp.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          <View style={{ flexDirection: 'row', gap: 7, marginBottom: 10 }}>
+            <TouchableOpacity
+              onPress={() => setConfig((p) => ({ ...p, swapMiddleLR: !p.swapMiddleLR }))}
+              style={{
+                flex: 1,
+                paddingVertical: 7,
+                borderRadius: 10,
+                alignItems: 'center',
+                backgroundColor: swapMiddleLR ? theme.accentSoft : theme.trackBg,
+                borderWidth: 1,
+                borderColor: swapMiddleLR ? theme.accent : theme.accentBorderRecessed,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: swapMiddleLR ? theme.accent : theme.text }}>
+                ⇄ Swap Ring / Tasks
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setConfig((p) => ({ ...p, swapBottomLR: !p.swapBottomLR }))}
+              style={{
+                flex: 1,
+                paddingVertical: 7,
+                borderRadius: 10,
+                alignItems: 'center',
+                backgroundColor: swapBottomLR ? theme.accentSoft : theme.trackBg,
+                borderWidth: 1,
+                borderColor: swapBottomLR ? theme.accent : theme.accentBorderRecessed,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: swapBottomLR ? theme.accent : theme.text }}>
+                ⇄ Swap Icon / Graph
+              </Text>
+            </TouchableOpacity>
+          </View>
           <View style={{ gap: 6, marginBottom: 12 }}>
             {blockOrder.map((key, idx) => (
               <View
@@ -1767,7 +2199,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
             <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
-              Running Motivational Text
+              Motivational Banner (Zero-Clip!)
             </Text>
             <NeuToggle
               value={config.showTicker !== false}
@@ -1776,6 +2208,28 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
               width={48}
               height={25}
             />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 5, marginBottom: 7 }}>
+            {WIDGET_TICKER_MODES.map((tm) => {
+              const sel = tickerModeVal === tm.id;
+              return (
+                <TouchableOpacity
+                  key={tm.id}
+                  onPress={() => setConfig((p) => ({ ...p, tickerMode: tm.id, showTicker: true }))}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 5,
+                    borderRadius: 9,
+                    alignItems: 'center',
+                    backgroundColor: sel ? theme.accent : theme.trackBg,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                    {tm.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
           <NeuRecessed theme={theme} radius={12} padding={3} style={{ marginBottom: 7 }}>
             <TextInput
@@ -1907,23 +2361,41 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             ) : null}
           </View>
 
-          <View
-            style={{
-              backgroundColor: `${stickyStyle.color}${stickyAlpha}`,
-              borderRadius: stickyRadius,
-              padding: 10,
-              marginBottom: 12,
-              borderWidth: 1,
-              borderColor: 'rgba(15, 23, 42, 0.12)',
-            }}
-          >
-            <Text style={{ fontSize: 9, fontWeight: '800', color: '#1E293B', marginBottom: 2 }}>
-              📌 PINNED PAPER PREVIEW ({(stickyStyle.sizePreset || 'small_2x2').replace('_', ' ').toUpperCase()})
-            </Text>
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#1E293B' }}>
-              ✓ Tear off & stick multiple notes anywhere
-            </Text>
-          </View>
+          {(() => {
+            const stMeta = getPaperColorMeta(stickyStyle.color);
+            const stFmt = stickyStyle.paperStyle || 'executive';
+            const isDarkSt = stFmt === 'dark_slate';
+            return (
+              <View
+                style={{
+                  backgroundColor: isDarkSt ? '#151923' : stFmt === 'polaroid' ? '#FFFFFF' : stMeta.hex,
+                  borderRadius: stickyRadius,
+                  overflow: 'hidden',
+                  marginBottom: 12,
+                  borderWidth: stFmt === 'polaroid' ? 3 : 1,
+                  borderLeftWidth: stFmt === 'index_card' ? 6 : stFmt === 'polaroid' ? 3 : 1,
+                  borderColor: stFmt === 'polaroid' ? stMeta.edge : isDarkSt ? `${stMeta.band}66` : 'rgba(15,23,42,0.14)',
+                  borderLeftColor: stFmt === 'index_card' ? stMeta.band : stFmt === 'polaroid' ? stMeta.edge : isDarkSt ? `${stMeta.band}66` : 'rgba(15,23,42,0.14)',
+                }}
+              >
+                {stFmt === 'executive' ? (
+                  <View style={{ backgroundColor: stMeta.band, paddingHorizontal: 10, paddingVertical: 5 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.5 }}>
+                      EXECUTIVE NOTE · {(stickyStyle.sizePreset || 'small_2x2').replace('_', ' ').toUpperCase()}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={{ padding: 10 }}>
+                  <Text style={{ fontSize: 9, fontWeight: '800', color: isDarkSt ? stMeta.hex : stMeta.ink, opacity: 0.85, marginBottom: 2 }}>
+                    {isDarkSt ? '🌙 NIGHT SLATE' : stFmt === 'pushpin' ? '📌 PUSHPIN NOTE' : stFmt === 'polaroid' ? 'FRAME PREVIEW' : 'STICKY PREVIEW'}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDarkSt ? '#F8FAFC' : stMeta.ink, textAlign: stFmt === 'polaroid' ? 'center' : 'left' }}>
+                    Clear, bold &amp; ultra-readable on any wallpaper
+                  </Text>
+                </View>
+              </View>
+            );
+          })()}
 
           <Text style={[styles.subLabel, { color: theme.textMuted }]}>Sticky Note Size</Text>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
@@ -1956,11 +2428,11 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             })}
           </View>
 
-          <Text style={[styles.subLabel, { color: theme.textMuted }]}>Paper Style</Text>
+          <Text style={[styles.subLabel, { color: theme.textMuted }]}>5 Readable External Formats</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {STICKY_PAPER_STYLES.map((ps) => {
-                const sel = (stickyStyle.paperStyle || 'curled') === ps.id;
+              {PRIMARY_STICKY_STYLES_STUDIO.map((ps) => {
+                const sel = (stickyStyle.paperStyle || 'executive') === ps.id;
                 return (
                   <TouchableOpacity
                     key={ps.id}

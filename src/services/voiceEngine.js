@@ -17,6 +17,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as KeepAwake from 'expo-keep-awake';
 import { normalizeCloudConfig } from '../config/cloudConfig';
 import { extractKeyHints } from './hintExtractor';
+import { disableVoiceMicRouting, enableVoiceMicRouting } from './usageStatsService';
 
 const KEEP_AWAKE_TAG = 'amg-voice-notes';
 const RESTART_DEBOUNCE_MS = 200;
@@ -33,7 +34,25 @@ export const AUTO_DETECT_ALLOWED_LANGUAGES = [
   'en-US',
   'ta-IN',
   'hi-IN',
+  'te-IN',
+  'kn-IN',
+  'ml-IN',
 ];
+
+function pickBestTranscript(results = []) {
+  if (!Array.isArray(results) || results.length === 0) return '';
+  let best = results[0];
+  let bestConf = Number(best?.confidence ?? -1);
+  for (let i = 1; i < results.length; i += 1) {
+    const c = Number(results[i]?.confidence ?? -1);
+    const txt = String(results[i]?.transcript || '').trim();
+    if (txt && c > bestConf) {
+      best = results[i];
+      bestConf = c;
+    }
+  }
+  return String(best?.transcript || '').trim();
+}
 
 let cachedModuleChecked = false;
 let cachedSpeechModule = null;
@@ -189,7 +208,9 @@ export function createVoiceSessionController() {
 
     const androidIntentOptions = {
       EXTRA_PREFER_OFFLINE: false,
-      EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 10000,
+      EXTRA_ENABLE_BIASING_DEVICE_CONTEXT: true,
+      EXTRA_ENABLE_FORMATTING: 'quality',
+      EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 12000,
       EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 10000,
       EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 60000,
     };
@@ -198,13 +219,19 @@ export function createVoiceSessionController() {
       androidIntentOptions.EXTRA_ENABLE_LANGUAGE_DETECTION = true;
       androidIntentOptions.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES =
         AUTO_DETECT_ALLOWED_LANGUAGES;
+      androidIntentOptions.EXTRA_ENABLE_LANGUAGE_SWITCH = 'high_precision';
+      androidIntentOptions.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES =
+        AUTO_DETECT_ALLOWED_LANGUAGES;
     }
 
     const opts = {
       continuous: true,
       interimResults: true,
       addsPunctuation: true,
+      maxAlternatives: 3,
       requiresOnDeviceRecognition: false,
+      androidAudioFocus: true,
+      iosVoiceProcessingEnabled: true,
       androidIntentOptions,
       volumeChangeEventOptions: {
         enabled: true,
@@ -250,7 +277,7 @@ export function createVoiceSessionController() {
     isActive: () => shouldKeepListening,
     getLanguageMode: () => currentLang,
 
-    async start({ lang = 'auto' } = {}) {
+    async start({ lang = 'auto', micProfile = 'auto' } = {}) {
       currentLang = lang || 'auto';
       if (currentLang !== 'auto') {
         detectedLocaleHint = '';
@@ -258,12 +285,14 @@ export function createVoiceSessionController() {
       clearRestartTimer();
       const mod = getSpeechRecognitionModule();
       if (!mod || !isNativeSpeechAvailable()) {
-        return { started: false, nativeSpeech: false };
+        return { started: false, nativeSpeech: false, route: 'default' };
       }
+      // Route Android communication mic (AirPods/BT SCO or far-field room AEC/NS/AGC)
+      const routing = await enableVoiceMicRouting(micProfile);
       await activateVoiceKeepAwake();
       shouldKeepListening = true;
       launchNativeRecognizer(currentLang);
-      return { started: true, nativeSpeech: true };
+      return { started: true, nativeSpeech: true, route: routing?.route || 'default' };
     },
 
     async switchLanguage(nextLang = 'auto') {
@@ -292,6 +321,7 @@ export function createVoiceSessionController() {
           // ignore if already stopped
         }
       }
+      await disableVoiceMicRouting();
       deactivateVoiceKeepAwake();
     },
 
@@ -324,7 +354,7 @@ export function createVoiceSessionController() {
           onLanguageDetected?.(detected);
         }),
         mod.addListener('result', (event) => {
-          const transcript = String(event?.results?.[0]?.transcript || '').trim();
+          const transcript = pickBestTranscript(event?.results);
           if (!transcript) return;
           if (event?.isFinal) {
             onFinal?.(transcript);
@@ -387,6 +417,7 @@ export function createVoiceSessionController() {
       return () => {
         shouldKeepListening = false;
         clearRestartTimer();
+        disableVoiceMicRouting().catch(() => {});
         subs.forEach((sub) => {
           try {
             sub?.remove?.();

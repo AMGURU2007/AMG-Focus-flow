@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -20,15 +20,37 @@ import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
 import { useApp } from '../context/AppContext';
-import { verifyDeveloperCredentials } from '../services/devAuthService';
+import {
+  syncDeveloperCredentialsFromSheet,
+  verifyDeveloperCredentials,
+} from '../services/devAuthService';
 import { sendEmailOtp, verifyEmailOtp } from '../services/otpService';
 
 export default function DeveloperLoginScreen() {
-  const { theme, devRevealKey, closeDeveloperLogin, enterDeveloperMode } = useApp();
+  const { theme, devRevealKey, saveSettingValue, closeDeveloperLogin, enterDeveloperMode } = useApp();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [revealed, setRevealed] = useState(false);
+  const [syncingKeys, setSyncingKeys] = useState(false);
+
+  // Pull latest hashed developer credentials strictly when Developer Login opens (0 idle traffic!)
+  useEffect(() => {
+    let active = true;
+    setSyncingKeys(true);
+    syncDeveloperCredentialsFromSheet()
+      .then((res) => {
+        if (!active || !res?.ok) return;
+        if (res.puzzleCode) saveSettingValue('dev_puzzle_code', res.puzzleCode);
+        if (res.revealKey) saveSettingValue('dev_reveal_key', res.revealKey);
+      })
+      .finally(() => {
+        if (active) setSyncingKeys(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [revealModalVisible, setRevealModalVisible] = useState(false);
   const [revealInput, setRevealInput] = useState('');
@@ -141,6 +163,11 @@ export default function DeveloperLoginScreen() {
             <Text style={[styles.title, { color: theme.text }]}>
               {step === 'creds' ? 'Developer Login' : 'Verify Developer Email OTP'}
             </Text>
+            {syncingKeys ? (
+              <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.textMuted, marginTop: 4 }}>
+                Syncing latest developer keys...
+              </Text>
+            ) : null}
           </View>
 
           <NeuCard theme={theme} radius={26} padding={20} elevated>

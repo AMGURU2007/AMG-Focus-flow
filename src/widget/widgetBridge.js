@@ -131,9 +131,178 @@ export const WIDGET_COLOR_PATTERNS = [
 export const WIDGET_CUSTOM_SIZES = [
   { id: 'mini', label: 'Mini', widthPct: 72, heightDp: 90, previewSize: '2x1' },
   { id: 'compact', label: 'Compact', widthPct: 92, heightDp: 145, previewSize: '4x2' },
-  { id: 'standard', label: 'Standard', widthPct: 100, heightDp: 200, previewSize: '4x3' },
-  { id: 'tall', label: 'Tall', widthPct: 100, heightDp: 250, previewSize: '4x3' },
-  { id: 'max', label: 'Max', widthPct: 100, heightDp: 295, previewSize: '4x3' },
+  { id: 'standard', label: 'Standard', widthPct: 100, heightDp: 205, previewSize: '4x3' },
+  { id: 'tall', label: 'Tall', widthPct: 100, heightDp: 255, previewSize: '4x3' },
+  { id: 'max', label: 'Max', widthPct: 100, heightDp: 300, previewSize: '4x3' },
+];
+
+export const WIDGET_ICON_SHAPES = [
+  { id: 'squircle', label: 'Squircle', radius: 13 },
+  { id: 'circle', label: 'Circle', radius: 999 },
+  { id: 'rounded', label: 'Rounded', radius: 9 },
+  { id: 'square', label: 'Square', radius: 3 },
+];
+
+export const WIDGET_ICON_SIZES = [
+  { id: 'sm', label: 'Small', dp: 34 },
+  { id: 'md', label: 'Medium', dp: 44 },
+  { id: 'lg', label: 'Large', dp: 54 },
+];
+
+export const WIDGET_TICKER_MODES = [
+  { id: 'single', label: '1-Line' },
+  { id: 'wrap', label: '2-Line Wrap' },
+  { id: 'daily_quote', label: 'Daily Quote' },
+];
+
+export const DAILY_WIDGET_QUOTES = [
+  'Focus deeply today • Small wins build mastery • Keep your streak glowing',
+  'Consistency beats intensity • Finish your Top 3 before nightfall',
+  'Quiet mind, sharp work • Every minute of focus compounds',
+  'Turn distractions into discipline • Your future self thanks you',
+  'One calm sprint at a time • Progress over perfection',
+  'Show up strong today • Momentum loves action',
+  'Protect your attention • Build something meaningful',
+];
+
+export const WIDGET_LAYOUT_PRESETS = [
+  {
+    id: 'classic_bento',
+    label: 'Classic Bento',
+    subtitle: 'Ring+Tasks mid • Icon+Graph bottom',
+    blockOrder: ['header', 'main', 'footer', 'ticker'],
+    swapMiddleLR: false,
+    swapBottomLR: false,
+  },
+  {
+    id: 'icon_hero_top',
+    label: 'Icon Hero Top',
+    subtitle: 'Icon+Graph above • Ring+Tasks below',
+    blockOrder: ['header', 'footer', 'main', 'ticker'],
+    swapMiddleLR: false,
+    swapBottomLR: false,
+  },
+  {
+    id: 'ring_bottom',
+    label: 'Tasks Top · Ring Low',
+    subtitle: 'Tasks right • Ring+Icon swapped low',
+    blockOrder: ['header', 'main', 'footer', 'ticker'],
+    swapMiddleLR: true,
+    swapBottomLR: true,
+  },
+  {
+    id: 'ticker_top',
+    label: 'Banner Top',
+    subtitle: 'Motivation strip right above header',
+    blockOrder: ['ticker', 'header', 'main', 'footer'],
+    swapMiddleLR: false,
+    swapBottomLR: false,
+  },
+];
+
+export const WIDGET_COLOR_HARMONIES = [
+  {
+    id: 'saraswati_cream',
+    label: 'Saraswati Cream',
+    colors: {
+      bg: '#FFFDF7',
+      cardBg: '#FFFFFF',
+      accent: '#D97706',
+      textMain: '#422006',
+      textMuted: '#92400E',
+      ringFill: '#D97706',
+      ringTrack: '#FDE68A',
+      graphBar: '#F59E0B',
+      border: '#D9770666',
+      tickerBg: '#FEF3C7',
+      tickerText: '#92400E',
+    },
+  },
+  {
+    id: 'peacock_aurora',
+    label: 'Peacock Aurora',
+    colors: {
+      bg: '#0C2836',
+      cardBg: '#123D50',
+      accent: '#2DD4BF',
+      textMain: '#F0FDFA',
+      textMuted: '#99F6E4',
+      ringFill: '#2DD4BF',
+      ringTrack: '#2DD4BF33',
+      graphBar: '#14B8A6',
+      border: '#2DD4BF66',
+      tickerBg: '#081D27',
+      tickerText: '#5EEAD4',
+    },
+  },
+  {
+    id: 'midnight_velvet',
+    label: 'Midnight Velvet',
+    colors: {
+      bg: '#131320',
+      cardBg: '#1E1D33',
+      accent: '#A78BFA',
+      textMain: '#F5F3FF',
+      textMuted: '#C4B5FD',
+      ringFill: '#A78BFA',
+      ringTrack: '#A78BFA33',
+      graphBar: '#8B5CF6',
+      border: '#A78BFA66',
+      tickerBg: '#0C0B16',
+      tickerText: '#DDD6FE',
+    },
+  },
+  {
+    id: 'sakura_pearl',
+    label: 'Sakura Pearl',
+    colors: {
+      bg: '#FFF5F8',
+      cardBg: '#FFFFFF',
+      accent: '#EC4899',
+      textMain: '#500724',
+      textMuted: '#9D174D',
+      ringFill: '#EC4899',
+      ringTrack: '#FBCFE8',
+      graphBar: '#F472B6',
+      border: '#F472B666',
+      tickerBg: '#FCE7F3',
+      tickerText: '#9D174D',
+    },
+  },
+  {
+    id: 'emerald_focus',
+    label: 'Emerald Focus',
+    colors: {
+      bg: '#0B1D1A',
+      cardBg: '#122E29',
+      accent: '#10B981',
+      textMain: '#ECFDF5',
+      textMuted: '#6EE7B7',
+      ringFill: '#10B981',
+      ringTrack: '#10B98133',
+      graphBar: '#34D399',
+      border: '#10B98166',
+      tickerBg: '#071412',
+      tickerText: '#6EE7B7',
+    },
+  },
+  {
+    id: 'minimal_graphite',
+    label: 'Minimal Graphite',
+    colors: {
+      bg: '#181A20',
+      cardBg: '#232730',
+      accent: '#FF5A36',
+      textMain: '#F8FAFC',
+      textMuted: '#94A3B8',
+      ringFill: '#FF5A36',
+      ringTrack: '#FFFFFF24',
+      graphBar: '#FF7857',
+      border: '#FFFFFF26',
+      tickerBg: '#111318',
+      tickerText: '#FED7AA',
+    },
+  },
 ];
 
 export const DEFAULT_WIDGET_BLOCK_ORDER = ['header', 'main', 'footer', 'ticker'];
@@ -150,14 +319,27 @@ export const DEFAULT_WIDGET_CONFIG = {
   showAddBtn: true,
   showStickyBtn: true,
   showTicker: true,
+  tickerMode: 'single', // 'single' | 'wrap' | 'daily_quote'
   tickerText: 'Focus deeply today • Small wins build mastery • Keep your streak glowing',
   colorPattern: 'solid',
   customWidthPct: 100,
-  customHeightDp: 200,
+  customWidthDp: 0, // optional numeric dp display/override
+  customHeightDp: 205,
+  innerPaddingDp: 8,
+  fontScalePct: 100,
   blockOrder: DEFAULT_WIDGET_BLOCK_ORDER,
+  layoutPreset: 'classic_bento',
+  swapMiddleLR: false,
+  swapBottomLR: false,
   customWidgetIconUri: '',
-  opacity: 0.86,
-  cornerRadius: 26,
+  iconShape: 'squircle', // 'squircle' | 'circle' | 'rounded' | 'square'
+  iconSizeDp: 44, // 34 | 44 | 54
+  iconBorderRing: true,
+  showIconCaption: true,
+  iconCaption: '',
+  proColors: {}, // optional per-element overrides
+  opacity: 0.92,
+  cornerRadius: 24,
   customAccent: '',
 };
 

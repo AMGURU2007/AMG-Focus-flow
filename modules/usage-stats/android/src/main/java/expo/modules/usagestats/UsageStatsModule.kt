@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -135,6 +137,70 @@ class UsageStatsModule : Module() {
       }
       pinned
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("enableVoiceMicRouting") { profile: String ->
+      try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        // MODE_IN_COMMUNICATION activates phone-call grade AEC, Noise Suppression & AGC
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        val cleanProfile = profile.trim().lowercase()
+        var routedDevice = "built_in_comm"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          val devices = am.availableCommunicationDevices
+          val btDevice = devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+              it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+          }
+          val preferBt = cleanProfile == "bluetooth" || cleanProfile == "auto"
+          if (preferBt && btDevice != null) {
+            am.setCommunicationDevice(btDevice)
+            routedDevice = "bluetooth"
+          } else {
+            val builtin = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (builtin != null && (cleanProfile == "far_field" || cleanProfile == "auto")) {
+              am.setCommunicationDevice(builtin)
+              routedDevice = "far_field"
+            }
+          }
+        } else {
+          val preferBt = cleanProfile == "bluetooth" || cleanProfile == "auto"
+          @Suppress("DEPRECATION")
+          if (preferBt && am.isBluetoothScoAvailableOffCall) {
+            am.startBluetoothSco()
+            am.isBluetoothScoOn = true
+            routedDevice = "bluetooth"
+          } else if (cleanProfile == "far_field") {
+            am.isSpeakerphoneOn = true
+            routedDevice = "far_field"
+          }
+        }
+        mapOf("ok" to true, "route" to routedDevice)
+      } catch (e: Throwable) {
+        mapOf("ok" to false, "route" to "default", "error" to (e.message ?: "audio_route_error"))
+      }
+    }
+
+    AsyncFunction("disableVoiceMicRouting") {
+      try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          am.clearCommunicationDevice()
+        } else {
+          @Suppress("DEPRECATION")
+          if (am.isBluetoothScoOn) {
+            am.isBluetoothScoOn = false
+            am.stopBluetoothSco()
+          }
+          @Suppress("DEPRECATION")
+          am.isSpeakerphoneOn = false
+        }
+        am.mode = AudioManager.MODE_NORMAL
+        true
+      } catch (_: Throwable) {
+        false
+      }
+    }
   }
 
   private fun hasUsageAccessInternal(ctx: Context): Boolean {

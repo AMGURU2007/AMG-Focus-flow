@@ -4,10 +4,16 @@ import {
   getDevAccountByIdentifier,
   getDevAccounts,
   insertDevAccount,
+  setSetting,
   updateDevCustomCredentials,
   updateDevPasswordHash,
+  upsertRemoteDevAccount,
 } from '../db/database';
-import { pushDeveloperCredentialsToSheet } from './cloudSyncService';
+import {
+  deleteDeveloperFromSheet,
+  pullDeveloperCredentialsFromSheet,
+  pushDeveloperCredentialsToSheet,
+} from './cloudSyncService';
 import { saveDevUsernameSecure } from './securityService';
 
 export const DEV_HASH_SALT = 'AMG_FOCUS_DEV_V1';
@@ -199,5 +205,56 @@ export async function deleteSecondaryDeveloper(devId, actingRole = 'OWNER') {
     throw new Error('Cannot delete the Primary OWNER developer account.');
   }
   await deleteDevAccountById(devId);
+  deleteDeveloperFromSheet(target.email).catch(() => {});
   return listDeveloperAccounts();
+}
+
+/**
+ * Pulls remote developer accounts & security codes (SHA-256 hashes only) from Google Sheets
+ * and merges into local SQLite. Called strictly when opening Developer Login (0 idle data).
+ */
+export async function syncDeveloperCredentialsFromSheet() {
+  try {
+    const res = await pullDeveloperCredentialsFromSheet();
+    if (!res?.ok || !Array.isArray(res.developers) || res.developers.length === 0) {
+      return { ok: false, synced: 0 };
+    }
+    let synced = 0;
+    let nextPuzzleCode = '';
+    let nextRevealKey = '';
+    for (const d of res.developers) {
+      const email = String(d?.email || '').trim().toLowerCase();
+      if (!email) continue;
+      await upsertRemoteDevAccount({
+        email,
+        username: d.username || null,
+        password_hash: d.password_hash || '',
+        role: normalizeRole(d.role),
+        created_at: Number(d.updated_at) || Date.now(),
+      });
+      synced += 1;
+      if (normalizeRole(d.role) === 'OWNER') {
+        if (/^\d{4}$/.test(String(d.puzzle_code || '').trim())) {
+          nextPuzzleCode = String(d.puzzle_code).trim();
+        }
+        if (/^\d{4,10}$/.test(String(d.reveal_key || '').trim())) {
+          nextRevealKey = String(d.reveal_key).trim();
+        }
+      }
+    }
+    if (nextPuzzleCode) {
+      await setSetting('dev_puzzle_code', nextPuzzleCode);
+    }
+    if (nextRevealKey) {
+      await setSetting('dev_reveal_key', nextRevealKey);
+    }
+    return {
+      ok: true,
+      synced,
+      puzzleCode: nextPuzzleCode,
+      revealKey: nextRevealKey,
+    };
+  } catch {
+    return { ok: false, synced: 0 };
+  }
 }

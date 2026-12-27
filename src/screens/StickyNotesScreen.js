@@ -33,10 +33,69 @@ import {
   refreshAllPinnedWidgetsFromDb,
 } from '../widget/widgetBridge';
 
+const PRIMARY_STICKY_STYLES = STICKY_PAPER_STYLES.filter((s) =>
+  ['executive', 'index_card', 'polaroid', 'dark_slate', 'pushpin'].includes(s.id)
+);
+
 function PaperNotePreviewDecoration({ paperStyle, colorMeta }) {
+  if (paperStyle === 'executive') {
+    return (
+      <View
+        style={{
+          marginHorizontal: -13,
+          marginTop: -13,
+          marginBottom: 8,
+          backgroundColor: colorMeta.band,
+          paddingHorizontal: 13,
+          paddingVertical: 6,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.6 }}>
+          EXECUTIVE NOTE
+        </Text>
+        <Text style={{ fontSize: 9.5, fontWeight: '800', color: 'rgba(255,255,255,0.9)' }}>
+          {colorMeta.name.toUpperCase()}
+        </Text>
+      </View>
+    );
+  }
+  if (paperStyle === 'index_card') {
+    return (
+      <View style={{ marginBottom: 6 }}>
+        <View
+          style={{
+            alignSelf: 'center',
+            width: 58,
+            height: 11,
+            borderRadius: 3,
+            backgroundColor: 'rgba(255,255,255,0.68)',
+            borderWidth: 0.8,
+            borderColor: 'rgba(15,23,42,0.12)',
+            marginTop: -16,
+            marginBottom: 4,
+          }}
+        />
+      </View>
+    );
+  }
+  if (paperStyle === 'dark_slate') {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <View style={{ backgroundColor: colorMeta.band, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+          <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.5 }}>
+            NIGHT SLATE
+          </Text>
+        </View>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colorMeta.hex }} />
+      </View>
+    );
+  }
   if (paperStyle === 'pushpin') {
     return (
-      <View style={{ alignItems: 'center', marginBottom: -4 }}>
+      <View style={{ alignItems: 'center', marginBottom: 0 }}>
         <Svg width={22} height={22} viewBox="0 0 24 24">
           <Path d="M11 11 L13 11 L12.3 19.5 L11.7 19.5 Z" fill="#64748B" />
           <Circle cx="12" cy="8.5" r="5.5" fill="#EF4444" />
@@ -45,14 +104,13 @@ function PaperNotePreviewDecoration({ paperStyle, colorMeta }) {
       </View>
     );
   }
-  if (paperStyle === 'torn') {
+  if (paperStyle === 'polaroid') {
     return (
-      <Svg width="100%" height={8} viewBox="0 0 180 8" preserveAspectRatio="none">
-        <Polygon
-          points="0,8 0,3 12,0 24,5 38,1 52,6 68,1 82,5 96,0 112,6 128,1 144,5 160,1 180,5 180,8"
-          fill={colorMeta.edge}
-        />
-      </Svg>
+      <View style={{ alignSelf: 'center', backgroundColor: `${colorMeta.band}22`, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, marginBottom: 6 }}>
+        <Text style={{ fontSize: 8.5, fontWeight: '800', color: colorMeta.band, letterSpacing: 0.6 }}>
+          PINNED FOCUS
+        </Text>
+      </View>
     );
   }
   return null;
@@ -73,10 +131,10 @@ export default function StickyNotesScreen({ navigation }) {
   const [editingId, setEditingId] = useState(null);
   const [content, setContent] = useState('');
   const [color, setColor] = useState(STICKY_PAPER_COLORS[0].hex);
-  const [paperStyle, setPaperStyle] = useState('curled');
+  const [paperStyle, setPaperStyle] = useState('executive');
   const [sizePreset, setSizePreset] = useState('small_2x2');
   const [fontSize, setFontSize] = useState('medium');
-  const [fontStyle, setFontStyle] = useState('handwritten');
+  const [fontStyle, setFontStyle] = useState('clean');
   const [toastMsg, setToastMsg] = useState('');
   const inputRef = useRef(null);
 
@@ -87,10 +145,10 @@ export default function StickyNotesScreen({ navigation }) {
     setEditingId(null);
     setContent('');
     setColor(STICKY_PAPER_COLORS[0].hex);
-    setPaperStyle('curled');
+    setPaperStyle('executive');
     setSizePreset('small_2x2');
     setFontSize('medium');
-    setFontStyle('handwritten');
+    setFontStyle('clean');
   };
 
   const showToast = (msg) => {
@@ -226,57 +284,33 @@ export default function StickyNotesScreen({ navigation }) {
             style={[
               styles.paperCanvas,
               {
-                backgroundColor: color,
-                borderRadius: paperStyle === 'torn' ? 6 : 16,
+                backgroundColor: paperStyle === 'dark_slate' ? '#151923' : paperStyle === 'polaroid' ? '#FFFFFF' : colorMeta.hex,
+                borderRadius: paperStyle === 'executive' ? 16 : paperStyle === 'polaroid' ? 18 : 14,
+                borderLeftWidth: paperStyle === 'index_card' ? 6 : 1,
+                borderLeftColor: paperStyle === 'index_card' ? colorMeta.band : paperStyle === 'dark_slate' ? `${colorMeta.band}66` : 'rgba(15,23,42,0.12)',
+                borderWidth: paperStyle === 'polaroid' ? 4 : 1,
+                borderColor: paperStyle === 'polaroid' ? colorMeta.edge : paperStyle === 'dark_slate' ? `${colorMeta.band}55` : 'rgba(15,23,42,0.12)',
               },
             ]}
           >
             <PaperNotePreviewDecoration paperStyle={paperStyle} colorMeta={colorMeta} />
-            {paperStyle === 'paperclip' ? (
-              <View style={{ position: 'absolute', top: 6, right: 10 }}>
-                <Svg width={20} height={20} viewBox="0 0 24 24">
-                  <Path
-                    d="M15.5 6.5 L8.8 13.2 C7.6 14.4 7.6 16.4 8.8 17.6 C10 18.8 12 18.8 13.2 17.6 L19.2 11.6 C21 9.8 21 6.8 19.2 5 C17.4 3.2 14.4 3.2 12.6 5 L6 11.6"
-                    stroke="#64748B"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </Svg>
-              </View>
-            ) : null}
-
             <TextInput
               ref={inputRef}
               multiline
               value={content}
               onChangeText={setContent}
               placeholder="Write a reminder or one item per line for a checklist..."
-              placeholderTextColor="rgba(30,41,59,0.45)"
+              placeholderTextColor={paperStyle === 'dark_slate' ? 'rgba(226,232,240,0.45)' : 'rgba(30,41,59,0.45)'}
               style={{
                 minHeight: 84,
-                textAlignVertical: 'top',
-                color: colorMeta.ink,
+                textAlignVertical: paperStyle === 'polaroid' ? 'center' : 'top',
+                textAlign: paperStyle === 'polaroid' ? 'center' : 'left',
+                color: paperStyle === 'dark_slate' ? '#F8FAFC' : colorMeta.ink,
                 fontSize: Math.round(13.5 * scale),
-                fontWeight: fontStyle === 'handwritten' ? '700' : '500',
+                fontWeight: fontStyle === 'handwritten' || paperStyle === 'polaroid' ? '700' : '600',
                 fontFamily: fontStyle === 'handwritten' ? 'serif' : undefined,
               }}
             />
-
-            {paperStyle === 'lined' ? (
-              <Svg width="100%" height={2} viewBox="0 0 180 2" preserveAspectRatio="none">
-                <Line x1="0" y1="1" x2="180" y2="1" stroke={colorMeta.ink} strokeOpacity="0.18" strokeWidth="1" />
-              </Svg>
-            ) : null}
-
-            {paperStyle === 'curled' ? (
-              <View style={{ position: 'absolute', bottom: 0, right: 0 }}>
-                <Svg width={20} height={20} viewBox="0 0 22 22">
-                  <Polygon points="0,22 22,0 22,22" fill="rgba(0,0,0,0.16)" />
-                  <Polygon points="0,22 0,4 18,22" fill={colorMeta.fold} />
-                </Svg>
-              </View>
-            ) : null}
           </View>
 
           {!content.trim() ? (
@@ -320,11 +354,11 @@ export default function StickyNotesScreen({ navigation }) {
             })}
           </View>
 
-          {/* 5 Paper Styles */}
-          <Text style={[styles.label, { color: theme.textMuted }]}>Paper Style</Text>
+          {/* 5 Readable v4.0 Paper Formats */}
+          <Text style={[styles.label, { color: theme.textMuted }]}>External Sticky Format (5 Readable Designs)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {STICKY_PAPER_STYLES.map((ps) => {
+              {PRIMARY_STICKY_STYLES.map((ps) => {
                 const sel = paperStyle === ps.id;
                 return (
                   <TouchableOpacity
@@ -459,7 +493,8 @@ export default function StickyNotesScreen({ navigation }) {
           <View style={{ gap: 10 }}>
             {stickyNotes.map((note) => {
               const meta = getPaperColorMeta(note.color);
-              const nStyle = note.paper_style || 'curled';
+              const nStyle = note.paper_style || 'executive';
+              const isDarkNote = nStyle === 'dark_slate';
               const nScale = getPaperFontScale(note.font_size || 'medium');
               return (
                 <View
@@ -467,19 +502,23 @@ export default function StickyNotesScreen({ navigation }) {
                   style={[
                     styles.noteItem,
                     {
-                      backgroundColor: note.color || meta.hex,
-                      borderRadius: nStyle === 'torn' ? 6 : 16,
+                      backgroundColor: isDarkNote ? '#151923' : nStyle === 'polaroid' ? '#FFFFFF' : note.color || meta.hex,
+                      borderRadius: nStyle === 'executive' ? 16 : 14,
+                      borderLeftWidth: nStyle === 'index_card' ? 5 : 1,
+                      borderLeftColor: nStyle === 'index_card' ? meta.band : isDarkNote ? `${meta.band}66` : 'rgba(15,23,42,0.12)',
+                      borderWidth: nStyle === 'polaroid' ? 3 : 1,
+                      borderColor: nStyle === 'polaroid' ? meta.edge : isDarkNote ? `${meta.band}55` : 'rgba(15,23,42,0.12)',
                     },
                   ]}
                 >
                   <PaperNotePreviewDecoration paperStyle={nStyle} colorMeta={meta} />
                   <View style={styles.noteHeaderRow}>
-                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: meta.ink, opacity: 0.78 }}>
-                      {STICKY_PAPER_STYLES.find((p) => p.id === nStyle)?.short?.toUpperCase() || 'CURLED'} · {meta.name.toUpperCase()}
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: isDarkNote ? '#CBD5E1' : meta.ink, opacity: 0.78 }}>
+                      {STICKY_PAPER_STYLES.find((p) => p.id === nStyle)?.short?.toUpperCase() || 'EXECUTIVE'} · {meta.name.toUpperCase()}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 10 }}>
                       <TouchableOpacity onPress={() => handleStartEdit(note)}>
-                        <Ionicons name="create-outline" size={16} color={meta.ink} />
+                        <Ionicons name="create-outline" size={16} color={isDarkNote ? '#F8FAFC' : meta.ink} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() =>
@@ -489,17 +528,18 @@ export default function StickyNotesScreen({ navigation }) {
                           ])
                         }
                       >
-                        <Ionicons name="trash-outline" size={16} color={meta.ink} />
+                        <Ionicons name="trash-outline" size={16} color={isDarkNote ? '#F8FAFC' : meta.ink} />
                       </TouchableOpacity>
                     </View>
                   </View>
 
                   <Text
                     style={{
-                      color: meta.ink,
+                      color: isDarkNote ? '#F8FAFC' : meta.ink,
                       fontSize: Math.round(13 * nScale),
-                      fontWeight: note.font_style === 'clean' ? '500' : '700',
+                      fontWeight: note.font_style === 'clean' ? '600' : '700',
                       fontFamily: note.font_style === 'handwritten' ? 'serif' : undefined,
+                      textAlign: nStyle === 'polaroid' ? 'center' : 'left',
                       marginVertical: 6,
                     }}
                   >
@@ -508,10 +548,10 @@ export default function StickyNotesScreen({ navigation }) {
 
                   <TouchableOpacity
                     onPress={() => handlePinNoteToHome(note)}
-                    style={[styles.pinNoteBtn, { backgroundColor: meta.ink }]}
+                    style={[styles.pinNoteBtn, { backgroundColor: meta.band }]}
                   >
-                    <Ionicons name="pin" size={12} color={meta.hex} />
-                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: meta.hex }}>
+                    <Ionicons name="pin" size={12} color="#FFFFFF" />
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>
                       Pin This Note to Home Screen
                     </Text>
                   </TouchableOpacity>

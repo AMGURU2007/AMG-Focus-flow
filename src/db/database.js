@@ -76,8 +76,8 @@ const DEFAULT_SETTINGS = {
   widget_surface_style: 'minimal_ivory',
   companion_id: 'study_book',
   smiley_mood: 'happy',
-  widget_config_json: '{"showTimer":true,"showRing":true,"showTasks":true,"showScreenTime":true,"showStreak":true,"showStickyBtn":true}',
-  sticky_widget_style_json: '{"color":"#FEF08A","fontStyle":"handwritten","size":"medium","sizePreset":"small_2x2","paperStyle":"pushpin","transparency":"solid","roundness":"rounded"}',
+  widget_config_json: '{"showTimer":true,"showRing":true,"showTasks":true,"showSmiley":true,"showGraph":true,"showExam":true,"showStreak":true,"showAddBtn":true,"showStickyBtn":true,"showTicker":true,"tickerMode":"single","iconShape":"squircle","iconSizeDp":44,"iconBorderRing":true,"showIconCaption":true,"innerPaddingDp":8,"fontScalePct":100,"cornerRadius":24,"swapMiddleLR":false,"swapBottomLR":false,"blockOrder":["header","main","footer","ticker"],"proColors":{}}',
+  sticky_widget_style_json: '{"color":"#FEF3C7","fontStyle":"clean","size":"medium","sizePreset":"small_2x2","paperStyle":"executive","transparency":"solid","roundness":"rounded"}',
   schedule_mode: 'NORMAL',
   schedule_mode_meta_json: '{"durationDays":7,"subjects":[]}',
   distraction_apps_json: '[{"name":"Instagram","minutes":0},{"name":"Games","minutes":0},{"name":"YouTube","minutes":0}]',
@@ -104,6 +104,10 @@ const DEFAULT_SETTINGS = {
   dev_lockout_until: '0',
   dev_reveal_key: '995239',
   dev_puzzle_code: '5577',
+  voice_translate_target: 'none',
+  voice_keep_both: '0',
+  voice_mic_profile: 'auto',
+  voice_auto_open_mic: '0',
 };
 
 export async function initDatabase() {
@@ -752,6 +756,43 @@ export async function updateDevCustomCredentials(email, username, password_hash)
 export async function deleteDevAccountById(id) {
   const db = await getDb();
   await db.runAsync('DELETE FROM dev_accounts WHERE id = ?;', [Number(id)]);
+}
+
+export async function deleteDevAccountByEmail(email) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM dev_accounts WHERE LOWER(email) = LOWER(?);', [
+    String(email || '').trim(),
+  ]);
+}
+
+export async function upsertRemoteDevAccount({ email, username = null, password_hash, role = 'VIEW_ONLY', created_at = null }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return false;
+  const db = await getDb();
+  const existing = await db.getFirstAsync(
+    'SELECT * FROM dev_accounts WHERE LOWER(email) = LOWER(?) LIMIT 1;',
+    [cleanEmail]
+  );
+  const nextHash = String(password_hash || '').trim() || existing?.password_hash || '';
+  if (!nextHash) return false;
+  const nextUser =
+    username !== undefined && username !== null && String(username).trim() !== ''
+      ? String(username).trim().toLowerCase()
+      : existing?.username || null;
+  const nextRole = String(role || existing?.role || 'VIEW_ONLY');
+
+  if (existing) {
+    await db.runAsync(
+      "UPDATE dev_accounts SET username = ?, password_hash = ?, role = ?, sync_status = 'SYNCED' WHERE id = ?;",
+      [nextUser, nextHash, nextRole, existing.id]
+    );
+  } else {
+    await db.runAsync(
+      "INSERT INTO dev_accounts (email, username, password_hash, role, created_at, sync_status) VALUES (?, ?, ?, ?, ?, 'SYNCED');",
+      [cleanEmail, nextUser, nextHash, nextRole, Number(created_at) || Date.now()]
+    );
+  }
+  return true;
 }
 
 /* ==================== QUOTE HISTORY (LOCAL) ==================== */

@@ -247,3 +247,28 @@ export async function requestNativePinWidget(widgetName) {
     return { supported: false, pinned: false };
   }
 }
+
+export async function enableVoiceMicRouting(profile = 'auto') {
+  const native = getUsageStatsNative();
+  if (!native || typeof native.enableVoiceMicRouting !== 'function') {
+    return { ok: false, route: 'default' };
+  }
+  try {
+    const res = await native.enableVoiceMicRouting(String(profile || 'auto'));
+    return res && typeof res === 'object' ? res : { ok: true, route: 'built_in_comm' };
+  } catch {
+    return { ok: false, route: 'default' };
+  }
+}
+
+export async function disableVoiceMicRouting() {
+  const native = getUsageStatsNative();
+  if (!native || typeof native.disableVoiceMicRouting !== 'function') {
+    return false;
+  }
+  try {
+    return Boolean(await native.disableVoiceMicRouting());
+  } catch {
+    return false;
+  }
+}
