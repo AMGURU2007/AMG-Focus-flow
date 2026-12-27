@@ -137,6 +137,7 @@
         }
       ],
       "./plugins/withQuickWidgetOverlay",
+      "./plugins/withMavenMirror",
       "expo-font",
       "expo-asset",
       [
