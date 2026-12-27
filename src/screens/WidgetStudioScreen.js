@@ -859,12 +859,12 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={[styles.title, { color: theme.text }]}>
-              {widgetConfigMode ? 'Widget Studio' : 'Theme & Widget Studio'}
+              Widget Studio
             </Text>
             <Text style={{ fontSize: 11, color: theme.textMuted }}>
               {widgetConfigMode
                 ? 'Tap Save to place/update your widget'
-                : 'Unified App Theme Kit, Cockpit Modes & Home-Screen Widgets'}
+                : 'Realistic home-screen widgets, companion & live pinning'}
             </Text>
           </View>
           {widgetConfigMode ? (
@@ -879,40 +879,26 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             >
               <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Done</Text>
             </TouchableOpacity>
-          ) : null}
+          ) : (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ThemeSettings')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: theme.accentSoft,
+                borderColor: theme.accentBorder,
+                borderWidth: 1,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 999,
+              }}
+            >
+              <Ionicons name="color-palette-outline" size={13} color={theme.accent} />
+              <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '800' }}>Themes →</Text>
+            </TouchableOpacity>
+          )}
         </View>
-
-        {!widgetConfigMode ? (
-          <NeuRecessed theme={theme} radius={999} padding={4} style={{ flexDirection: 'row', marginBottom: 14 }}>
-            {[
-              { id: 'theme', label: 'App Theme Kit', icon: 'color-palette-outline' },
-              { id: 'widget', label: 'Home-Screen Widgets', icon: 'grid-outline' },
-            ].map((tb) => {
-              const active = studioTab === tb.id;
-              return (
-                <TouchableOpacity
-                  key={tb.id}
-                  onPress={() => setStudioTab(tb.id)}
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    paddingVertical: 9,
-                    borderRadius: 999,
-                    backgroundColor: active ? theme.accent : 'transparent',
-                  }}
-                >
-                  <Ionicons name={tb.icon} size={14} color={active ? '#FFFFFF' : theme.textMuted} />
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : theme.textMuted }}>
-                    {tb.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </NeuRecessed>
-        ) : null}
 
         {toastBanner ? (
           <View style={styles.toastBanner}>
@@ -920,256 +906,6 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#10B981' }}>{toastBanner}</Text>
           </View>
         ) : null}
-
-        {studioTab === 'theme' && !widgetConfigMode ? (
-          <View style={{ gap: 12 }}>
-            {/* 0. Action-Reactive Animated Companion Picker (Vector SVG, Zero Images) */}
-            <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
-                Interactive Action Companion (Live Vector)
-              </Text>
-              <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
-                Moves & reacts live to your focus timer, completed tasks, hydration & breaks — inside Home & Widgets.
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {COMPANION_OPTIONS.map((comp) => {
-                  const sel = companionId === comp.key;
-                  return (
-                    <TouchableOpacity
-                      key={comp.key}
-                      activeOpacity={0.85}
-                      onPress={() => {
-                        applyAppearanceSettings({
-                          companion_id: comp.key,
-                          color_theme: comp.defaultTheme,
-                        });
-                        showToast(`${comp.name} activated + matched theme!`);
-                      }}
-                      style={{
-                        width: '23%',
-                        minWidth: 72,
-                        flexGrow: 1,
-                        alignItems: 'center',
-                        paddingVertical: 8,
-                        paddingHorizontal: 4,
-                        borderRadius: 15,
-                        backgroundColor: sel ? theme.accentSoft : theme.trackBg,
-                        borderWidth: sel ? 1.8 : 1,
-                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
-                      }}
-                    >
-                      <CompanionMascot
-                        companionId={comp.key}
-                        state={sel ? 'focus' : 'idle'}
-                        accent={theme.accent}
-                        size={44}
-                        showPulseRing={sel}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          fontSize: 9.5,
-                          fontWeight: '800',
-                          color: sel ? theme.accent : theme.text,
-                          marginTop: 3,
-                        }}
-                      >
-                        {comp.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </NeuCard>
-
-            {/* 1. Base Surface (Auto / Pearl White / Obsidian Dark / AMOLED Pitch Black) */}
-            <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>1. Base Surface & OLED Battery</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {BASE_SURFACE_MODES.map((bm) => {
-                  const sel = themeModeSetting === bm.key;
-                  return (
-                    <TouchableOpacity
-                      key={bm.key}
-                      onPress={() => applyAppearanceSettings({ theme_mode: bm.key })}
-                      style={[
-                        styles.shapeChip,
-                        {
-                          width: '48%',
-                          flexDirection: 'row',
-                          justifyContent: 'center',
-                          gap: 6,
-                          paddingVertical: 10,
-                          backgroundColor: sel ? theme.accent : theme.trackBg,
-                          borderColor: sel ? theme.accent : theme.accentBorderRecessed,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={bm.icon} size={14} color={sel ? '#FFFFFF' : theme.accent} />
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
-                        {bm.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </NeuCard>
-
-            {/* 2. Theme Collections (14 Palettes across 3 Curated Collections) + 60fps Color Wheel */}
-            <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
-                2. Theme Collections (14 Palettes) & Wheel
-              </Text>
-              {THEME_COLLECTIONS.map((colName) => {
-                const items = COLOR_THEMES.filter((c) => c.collection === colName);
-                return (
-                  <View key={colName} style={{ marginBottom: 10 }}>
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent, letterSpacing: 0.7, marginBottom: 6 }}>
-                      {colName.toUpperCase()} COLLECTION
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-                      {items.map((ct) => {
-                        const sw = effectiveBaseMode === 'light' ? ct.light : ct.dark;
-                        const sel = settings.color_theme === ct.key;
-                        return (
-                          <TouchableOpacity
-                            key={ct.key}
-                            onPress={() => applyAppearanceSettings({ color_theme: ct.key })}
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 6,
-                              paddingHorizontal: 10,
-                              paddingVertical: 6.5,
-                              borderRadius: 999,
-                              backgroundColor: sel ? hexToRgba(sw, 0.22) : theme.trackBg,
-                              borderWidth: 1.5,
-                              borderColor: sel ? sw : theme.accentBorderRecessed,
-                            }}
-                          >
-                            <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: sw }} />
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: theme.text }}>{ct.name}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-                );
-              })}
-
-              <ColorWheelPicker
-                size={152}
-                color={settings.custom_accent_hex || theme.accent}
-                theme={theme}
-                onColorChange={(hex) =>
-                  applyAppearanceSettings({
-                    color_theme: 'custom',
-                    custom_accent_hex: hex,
-                  })
-                }
-              />
-            </NeuCard>
-
-            {/* 3. Home Cockpit Workflow Mode */}
-            <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
-                3. Home Cockpit Workflow
-              </Text>
-              <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
-                Tailors your Home Dashboard priority order & visual calmness with zero RAM overhead.
-              </Text>
-              <View style={{ gap: 8 }}>
-                {COCKPIT_MODES.map((cm) => {
-                  const sel = cockpitMode === cm.key;
-                  return (
-                    <TouchableOpacity
-                      key={cm.key}
-                      onPress={() => {
-                        saveSettingValue('cockpit_mode', cm.key);
-                        showToast(`${cm.name} active`);
-                      }}
-                      style={[
-                        styles.tplRow,
-                        {
-                          backgroundColor: sel ? theme.accentSoft : theme.trackBg,
-                          borderColor: sel ? theme.accent : theme.accentBorderRecessed,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.sizeTag, { backgroundColor: sel ? theme.accent : theme.surfaceElevated, paddingHorizontal: 9, paddingVertical: 7 }]}>
-                        <Ionicons name={cm.icon} size={16} color={sel ? '#FFFFFF' : theme.accent} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>{cm.name}</Text>
-                        <Text style={{ fontSize: 10.5, color: theme.textMuted, marginTop: 1 }}>{cm.subtitle}</Text>
-                      </View>
-                      <Ionicons
-                        name={sel ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={19}
-                        color={sel ? theme.accent : theme.textSoft}
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </NeuCard>
-
-            {/* 4. Card Feel & Spacing Density */}
-            <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>4. Card Feel & Spacing Density</Text>
-              <Text style={[styles.subLabel, { color: theme.textMuted }]}>Card Elevation Style</Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
-                {CARD_STYLES.map((cs) => {
-                  const sel = (settings.home_card_style || 'neumorphic') === cs.key;
-                  return (
-                    <TouchableOpacity
-                      key={cs.key}
-                      onPress={() => applyAppearanceSettings({ home_card_style: cs.key })}
-                      style={[
-                        styles.shapeChip,
-                        {
-                          flex: 1,
-                          backgroundColor: sel ? theme.accent : theme.trackBg,
-                          borderColor: sel ? theme.accent : 'transparent',
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }} numberOfLines={1}>
-                        {cs.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.subLabel, { color: theme.textMuted }]}>Layout Density</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {DENSITY_MODES.map((dm) => {
-                  const sel = (settings.home_density || 'spacious') === dm.key;
-                  return (
-                    <TouchableOpacity
-                      key={dm.key}
-                      onPress={() => applyAppearanceSettings({ home_density: dm.key })}
-                      style={[
-                        styles.shapeChip,
-                        {
-                          flex: 1,
-                          backgroundColor: sel ? theme.accent : theme.trackBg,
-                          borderColor: sel ? theme.accent : 'transparent',
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
-                        {dm.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </NeuCard>
-          </View>
-        ) : (
-          <>
 
         {/* Live Interactive Wallpaper Preview Stage */}
         <View
@@ -1752,8 +1488,6 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             ))}
           </View>
         </NeuCard>
-          </>
-        )}
       </ScrollView>
     </SafeAreaView>
   );

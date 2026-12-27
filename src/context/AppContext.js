@@ -642,7 +642,7 @@ export function AppProvider({ children }) {
   const startSprintRef = useRef(null);
   useEffect(() => {
     if (!isReady) return undefined;
-    const allowedRoutes = ['Home', 'Tasks', 'Calendar', 'Stats', 'Settings', 'Notes', 'StickyNotes', 'WidgetStudio'];
+    const allowedRoutes = ['Home', 'Tasks', 'Calendar', 'Stats', 'Settings', 'Notes', 'StickyNotes', 'WidgetStudio', 'ThemeSettings'];
     const handleUrl = async (url) => {
       const raw = String(url || '').trim();
       if (!raw || raw.length > 256 || !/^amgfocusflow:\/\//i.test(raw)) return;
@@ -763,13 +763,25 @@ export function AppProvider({ children }) {
     await saveSettingValue('theme_mode', next);
   }, [theme.isDark, saveSettingValue]);
 
-  const triggerCelebration = useCallback(({ title, subtitle = '', mode = 'micro', duration = 1100 }) => {
-    if (celebTimerRef.current) clearTimeout(celebTimerRef.current);
-    setCelebration({ id: Date.now(), visible: true, title, subtitle, mode });
-    celebTimerRef.current = setTimeout(() => {
-      setCelebration(null);
-    }, duration);
-  }, []);
+  const triggerCelebration = useCallback(
+    ({ title, subtitle = '', mode = 'dance_peacock', companionId: cid = null, companionState = null, accent = null, duration = 1650 }) => {
+      if (celebTimerRef.current) clearTimeout(celebTimerRef.current);
+      setCelebration({
+        id: Date.now(),
+        visible: true,
+        title,
+        subtitle,
+        mode,
+        companionId: cid,
+        companionState,
+        accent,
+      });
+      celebTimerRef.current = setTimeout(() => {
+        setCelebration(null);
+      }, duration);
+    },
+    []
+  );
 
   const completeSignIn = useCallback(
     async ({ name, phone, email = '', country = 'India', state = 'Tamil Nadu', accountType = 'PRIMARY' }) => {
@@ -1364,10 +1376,10 @@ export function AppProvider({ children }) {
       }));
       if (delta > 0 && next === waterGoalGlasses) {
         triggerCelebration({
-          title: '💧 Hydration Target Hit!',
+          title: 'Hydration Target Hit!',
           subtitle: `${waterGoalGlasses}/${waterGoalGlasses} glasses — optimal brain focus`,
-          mode: 'micro',
-          duration: 1100,
+          mode: 'thumbs_up',
+          duration: 1650,
         });
       }
       return next;
@@ -1473,9 +1485,9 @@ export function AppProvider({ children }) {
       setSettings((prev) => ({ ...prev, smiley_mood: 'heart' }));
       triggerCelebration({
         title: 'Task Completed!',
-        subtitle: 'Keep your streak glowing',
-        mode: 'micro',
-        duration: 1100,
+        subtitle: 'Dancing peacock unlocked — keep rolling!',
+        mode: 'dance_peacock',
+        duration: 1650,
       });
       await safeSyncEveningAlert(settings, nextTasks, { requestIfNeeded: false });
     },
@@ -1500,10 +1512,10 @@ export function AppProvider({ children }) {
       if (status === 'COMPLETED') {
         setSettings((prev) => ({ ...prev, smiley_mood: 'heart' }));
         triggerCelebration({
-          title: 'Completed!',
+          title: 'Nailed It!',
           subtitle: 'Attendance logged accurately',
-          mode: 'micro',
-          duration: 950,
+          mode: 'heart_eyes',
+          duration: 1550,
         });
       } else if (status === 'ABSENT') {
         setSettings((prev) => ({ ...prev, smiley_mood: 'sad' }));
@@ -1749,8 +1761,8 @@ export function AppProvider({ children }) {
         triggerCelebration({
           title: 'Topic Mastered!',
           subtitle: '1-3-7 Spaced Revision alerts scheduled',
-          mode: 'micro',
-          duration: 1150,
+          mode: 'milestone',
+          duration: 1850,
         });
       } else if (topic) {
         await cancelSpacedRevisionNotifications(topic.id);
@@ -1773,15 +1785,15 @@ export function AppProvider({ children }) {
       const next = await getRecentReflections(30);
       setReflections(next);
       triggerCelebration({
-        title: 'Reflection Logged',
+        title: moodRating === 'DISTRACTED' ? 'Quick Reset!' : 'Reflection Logged!',
         subtitle:
           moodRating === 'STRONG'
-            ? '🔥 Strong day recorded'
+            ? 'Strong day recorded — unstoppable!'
             : moodRating === 'OKAY'
-              ? '🙂 Steady progress logged'
-              : '😴 Tomorrow is a fresh reset',
-        mode: 'micro',
-        duration: 950,
+              ? 'Steady progress logged — keep going!'
+              : 'Think & bounce back stronger tomorrow',
+        mode: moodRating === 'DISTRACTED' ? 'thinking_peacock' : 'hearts_burst',
+        duration: 1650,
       });
     },
     [triggerCelebration]

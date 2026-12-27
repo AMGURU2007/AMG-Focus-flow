@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   Modal,
   PanResponder,
   Pressable,
@@ -20,6 +21,7 @@ import AppTimersModal from '../components/AppTimersModal';
 import ColorWheelPicker from '../components/ColorWheelPicker';
 import CompanionMascot from '../components/CompanionMascot';
 import FocusToolsModal from '../components/FocusToolsModal';
+import HomeQuickIconDock from '../components/HomeQuickIconDock';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
@@ -34,6 +36,10 @@ import TaskFormModal from '../components/TaskFormModal';
 import { useApp, useTimerSeconds } from '../context/AppContext';
 import {
   computeDistractionImpact,
+  getTodayAppUsage,
+  hasNativeUsageStats,
+  hasUsageAccess,
+  openAndroidUsageAccessSettings,
   parseDistractionApps,
 } from '../services/usageStatsService';
 import {
@@ -118,6 +124,7 @@ export default function HomeScreen({ navigation }) {
     registerTourTarget,
     tourVisible,
     replayTour,
+    triggerCelebration,
     strictFocusLockActive,
     waterGlasses,
     waterGoalGlasses,
@@ -140,6 +147,60 @@ export default function HomeScreen({ navigation }) {
   const [focusToolsTab, setFocusToolsTab] = useState('pomodoro');
   const [stickyDragging, setStickyDragging] = useState(false);
   const [zenShowAll, setZenShowAll] = useState(false);
+
+  // Live Android Screen-Time UsageStats state
+  const nativeUsageAvailable = hasNativeUsageStats();
+  const [usageGranted, setUsageGranted] = useState(false);
+  const [liveUsageApps, setLiveUsageApps] = useState([]);
+
+  const refreshLiveScreenTime = async () => {
+    if (!nativeUsageAvailable) return;
+    try {
+      const granted = await hasUsageAccess();
+      setUsageGranted(Boolean(granted));
+      if (granted) {
+        const rows = await getTodayAppUsage();
+        setLiveUsageApps(Array.isArray(rows) ? rows.slice(0, 5) : []);
+      }
+    } catch {
+      // non-fatal
+    }
+  };
+
+  useEffect(() => {
+    refreshLiveScreenTime();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') refreshLiveScreenTime();
+    });
+    return () => sub?.remove?.();
+  }, [nativeUsageAvailable]);
+
+  // Compact 7-day interactive calendar strip anchored around today
+  const weekDaysStrip = useMemo(() => {
+    const base = new Date(nowClock);
+    base.setHours(0, 0, 0, 0);
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const out = [];
+    for (let offset = -2; offset <= 4; offset += 1) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${y}-${m}-${day}`;
+      const hasTask = tasks.some(
+        (t) => Number(t.is_completed) === 0 && (t.task_type === 'ROUTINE' || t.scheduled_date === dateStr)
+      );
+      out.push({
+        dateStr,
+        letter: dayLetters[d.getDay()],
+        dayNum: d.getDate(),
+        isToday: offset === 0,
+        hasTask,
+      });
+    }
+    return out;
+  }, [nowClock, tasks]);
 
   // Thinking Kit: Quick Brain Dump & Feynman 1-Line Post-Sprint Recall
   const [brainDumpDraft, setBrainDumpDraft] = useState('');
@@ -274,7 +335,11 @@ export default function HomeScreen({ navigation }) {
 
   const todayLoggedMin = analytics.weeklyBars.find((b) => b.isToday)?.minutes || 0;
   const distractionApps = parseDistractionApps(settings.distraction_apps_json);
-  const impact = computeDistractionImpact(distractionApps, todayLoggedMin);
+  const displayScreenTimeApps =
+    usageGranted && liveUsageApps.some((a) => a.totalMinutes > 0)
+      ? liveUsageApps.slice(0, 4).map((a) => ({ name: a.appName, minutes: a.totalMinutes, live: true }))
+      : distractionApps.map((a) => ({ name: a.name, minutes: a.minutes, live: false }));
+  const impact = computeDistractionImpact(displayScreenTimeApps, todayLoggedMin);
   const impactColor =
     impact.severity === 'high' ? '#EF4444' : impact.severity === 'moderate' ? '#F59E0B' : '#10B981';
 
@@ -442,7 +507,7 @@ export default function HomeScreen({ navigation }) {
         ]}
       >
         <Pressable onLongPress={openLiveThemeBar} delayLongPress={420}>
-        {/* 1. Header + Streak + Mode Chips + Daily Quote */}
+        {/* 1. Brand Bar (Unclipped AMG Focus Flow Logo) + Greeting + Streak + Mode Chips */}
         <RollInView delay={0} duration={260}>
           <View
             ref={(el) => registerTourTarget('home_header', el)}
@@ -450,119 +515,153 @@ export default function HomeScreen({ navigation }) {
             style={{ marginBottom: 12 }}
           >
             <NeuCard theme={theme} padding={14}>
+              {/* Dedicated padded logo row — guaranteed zero clipping on every screen size */}
+              <View style={styles.brandRow}>
+                <View style={styles.brandLogoSlot}>
+                  <AppLogoIcon size={36} theme={theme} animated />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.brandTitle, { color: theme.text }]} numberOfLines={1}>
+                    AMG Focus Flow
+                  </Text>
+                  <Text style={[styles.liveDate, { color: theme.accent, marginTop: 0 }]} numberOfLines={1}>
+                    {formatHeaderDate(nowClock)} · {activeCockpitMeta.short}
+                  </Text>
+                </View>
+                <View style={styles.topIconRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => navigation.navigate('ThemeSettings')}
+                    onLongPress={openLiveThemeBar}
+                    accessibilityLabel="Open Theme Settings"
+                    style={[
+                      styles.miniCustomizeBtn,
+                      {
+                        backgroundColor: liveThemeOpen ? theme.accent : theme.surfaceElevated,
+                        borderColor: theme.accentBorder,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="color-palette-outline"
+                      size={15}
+                      color={liveThemeOpen ? '#FFFFFF' : theme.accent}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={cycleThemeMode}
+                    style={[
+                      styles.modeChip,
+                      { backgroundColor: theme.trackBg, borderColor: theme.accentBorderRecessed },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        themeModeSetting === 'system'
+                          ? 'contrast-outline'
+                          : effectiveBaseMode === 'amoled'
+                            ? 'planet-outline'
+                            : effectiveBaseMode === 'dark'
+                              ? 'moon'
+                              : 'sunny-outline'
+                      }
+                      size={13}
+                      color={theme.accent}
+                    />
+                    <Text style={[styles.modeChipText, { color: theme.text }]}>
+                      {themeModeSetting === 'system'
+                        ? 'Auto'
+                        : effectiveBaseMode === 'amoled'
+                          ? 'OLED'
+                          : effectiveBaseMode === 'dark'
+                            ? 'Dark'
+                            : 'Light'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.headerDivider} />
+
               <View style={styles.header}>
                 <TouchableOpacity
                   activeOpacity={0.92}
+                  onPress={() =>
+                    triggerCelebration({
+                      mode: activeTimer ? 'dance_peacock' : 'thinking_peacock',
+                      title: activeTimer ? 'Deep Flow Mode!' : 'Ready for a Quick Win?',
+                      subtitle: activeTimer
+                        ? 'Positive distraction keeps you energized!'
+                        : 'Pick 1 small task and build momentum.',
+                      duration: 1850,
+                    })
+                  }
                   onLongPress={openLiveThemeBar}
                   delayLongPress={380}
                   style={styles.headerLeft}
                 >
-                  <Text style={[styles.greeting, { color: theme.textMuted }]}>
-                    {getDynamicGreeting(nowClock)}
-                  </Text>
                   <View style={styles.nameStreakRow}>
                     <CompanionMascot
                       companionId={companionId}
                       mood={settings.smiley_mood || 'happy'}
-                      state={activeTimer ? 'focus' : 'idle'}
+                      state={activeTimer ? 'dance' : 'idle'}
                       accent={theme.accent}
-                      size={40}
+                      size={44}
                       showPulseRing={Boolean(activeTimer)}
-                      onPress={openLiveThemeBar}
+                      onPress={() =>
+                        triggerCelebration({
+                          mode: companionId === 'peacock' ? 'dance_peacock' : 'heart_eyes',
+                          companionId,
+                          companionState: 'dance',
+                          title: 'Keep Shining!',
+                          subtitle: 'Tap any task to celebrate your progress.',
+                          duration: 1750,
+                        })
+                      }
                     />
-                    <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
-                      {settings.user_name || 'Friend'}
-                    </Text>
-                    <View
-                      style={[
-                        styles.streakPill,
-                        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accent }}>
-                        🔥 {analytics.streakDays}d
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.greeting, { color: theme.textMuted }]}>
+                        {getDynamicGreeting(nowClock)}
                       </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                        <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
+                          {settings.user_name || 'Friend'}
+                        </Text>
+                        <View
+                          style={[
+                            styles.streakPill,
+                            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>
+                            🔥 {analytics.streakDays}d
+                          </Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
-                  <Text style={[styles.liveDate, { color: theme.accent }]}>
-                    {formatHeaderDate(nowClock)} · {activeCockpitMeta.short}
-                  </Text>
                 </TouchableOpacity>
 
-                <View style={styles.headerRight}>
-                  <View style={styles.topIconRow}>
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      onPress={openLiveThemeBar}
-                      onLongPress={() => navigation.navigate('WidgetStudio', { initialTab: 'theme' })}
-                      accessibilityLabel="Quick Change Theme (Long-press for Studio)"
-                      style={[
-                        styles.miniCustomizeBtn,
-                        {
-                          backgroundColor: liveThemeOpen ? theme.accent : theme.surfaceElevated,
-                          borderColor: theme.accentBorder,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name="color-palette-outline"
-                        size={15}
-                        color={liveThemeOpen ? '#FFFFFF' : theme.accent}
-                      />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      onPress={cycleThemeMode}
-                      style={[
-                        styles.modeChip,
-                        { backgroundColor: theme.trackBg, borderColor: theme.accentBorderRecessed },
-                      ]}
-                    >
-                      <Ionicons
-                        name={
-                          themeModeSetting === 'system'
-                            ? 'contrast-outline'
-                            : effectiveBaseMode === 'amoled'
-                              ? 'planet-outline'
-                              : effectiveBaseMode === 'dark'
-                                ? 'moon'
-                                : 'sunny-outline'
-                        }
-                        size={13}
-                        color={theme.accent}
-                      />
-                      <Text style={[styles.modeChipText, { color: theme.text }]}>
-                        {themeModeSetting === 'system'
-                          ? 'Auto'
-                          : effectiveBaseMode === 'amoled'
-                            ? 'OLED'
-                            : effectiveBaseMode === 'dark'
-                              ? 'Dark'
-                              : 'Light'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <View ref={(el) => registerTourTarget('home_schedule_mode', el)} collapsable={false}>
-                    <TouchableOpacity
-                      activeOpacity={0.82}
-                      onPress={() => setScheduleModeVisible(true)}
-                      style={[
-                        styles.presetPill,
-                        { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
-                      ]}
-                    >
-                      <Text style={[styles.presetText, { color: theme.text }]} numberOfLines={1}>
-                        {settings.schedule_mode === 'EXAM'
-                          ? 'Exam Week'
-                          : settings.schedule_mode === 'PREP'
-                            ? 'Prep Week'
-                            : 'Normal Week'}
-                      </Text>
-                      <Ionicons name="caret-down" size={11} color={theme.textMuted} />
-                    </TouchableOpacity>
-                  </View>
+                <View ref={(el) => registerTourTarget('home_schedule_mode', el)} collapsable={false}>
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => setScheduleModeVisible(true)}
+                    style={[
+                      styles.presetPill,
+                      { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
+                    ]}
+                  >
+                    <Text style={[styles.presetText, { color: theme.text }]} numberOfLines={1}>
+                      {settings.schedule_mode === 'EXAM'
+                        ? 'Exam Week'
+                        : settings.schedule_mode === 'PREP'
+                          ? 'Prep Week'
+                          : 'Normal Week'}
+                    </Text>
+                    <Ionicons name="caret-down" size={11} color={theme.textMuted} />
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -583,116 +682,212 @@ export default function HomeScreen({ navigation }) {
             </NeuCard>
           </View>
 
-          {/* 2. Clean 4-Tile Primary Action Dock + Slim Secondary Chips */}
+          {/* 2. ACTIVE TASKS AT THE VERY TOP (Immediate Priority Visibility) */}
+          <NeuCard theme={theme} padding={14} style={{ marginBottom: 12 }}>
+            <View style={styles.previewHeader}>
+              <View style={styles.previewTitleRow}>
+                <Ionicons name="checkbox" size={16} color={theme.accent} />
+                <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0, fontSize: 14.5 }]}>
+                  Today’s Active Tasks
+                </Text>
+                {activeWindowTasks.length > 0 ? (
+                  <View style={[styles.inlineBadge, { backgroundColor: theme.accentSoft }]}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent }}>
+                      {activeWindowTasks.length} Due
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => handleOpenQuickAddTask('')}
+                  style={{
+                    backgroundColor: theme.accent,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4.5,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>+ Add</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => navigation.navigate('Tasks')}>
+                  <Text style={[styles.viewAll, { color: theme.accent }]}>All →</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {activeWindowTasks.length > 0 ? (
+              activeWindowTasks.slice(0, 4).map((task) => {
+                const tr = trackMap[Number(task.track_id)];
+                const isMit = Number(task.is_mit) === 1;
+                const isDeep = task.cognitive_load !== 'LIGHT';
+                return (
+                  <TouchableOpacity
+                    key={`top-task-${task.id}`}
+                    activeOpacity={0.78}
+                    onPress={() => completeTaskById(task.id)}
+                    style={[
+                      styles.previewTaskRow,
+                      {
+                        backgroundColor: theme.trackBg,
+                        borderColor: isMit ? 'rgba(245, 158, 11, 0.45)' : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.checkCircle, { borderColor: isMit ? '#F59E0B' : theme.accent }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={[styles.previewTaskTitle, { color: theme.text }]}>
+                        {isMit ? '⭐ ' : ''}{task.title}
+                      </Text>
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', color: tr?.color_hex || theme.accent }}>
+                        {isDeep ? '⚡ Deep' : '🍃 Light'} · {tr?.name || 'Focus'} · Due {formatTime12h(task.due_time)}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => toggleTaskMitItem(task.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name={isMit ? 'star' : 'star-outline'} size={16} color={isMit ? '#F59E0B' : theme.textSoft} />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                );
+              })
+            ) : (
+              <View style={{ paddingTop: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <CompanionMascot
+                    companionId="peacock_thinking"
+                    state="thinking"
+                    accent={theme.accent}
+                    size={42}
+                  />
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: theme.textMuted, lineHeight: 17 }}>
+                    All caught up! Pick a 1-tap focus block below to build momentum:
+                  </Text>
+                </View>
+                <SmartStarterStrip
+                  items={SMART_TASK_STARTERS.slice(0, 3)}
+                  onSelect={handleQuickStartStarter}
+                  theme={theme}
+                  heading=""
+                />
+              </View>
+            )}
+
+            {/* Compact 7-Day Inline Calendar Strip (keeps Calendar visible on Home!) */}
+            <View style={{ marginTop: 11, paddingTop: 9, borderTopWidth: 1, borderTopColor: theme.accentBorderRecessed }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: theme.textMuted, letterSpacing: 0.6 }}>
+                  THIS WEEK CALENDAR
+                </Text>
+                <TouchableOpacity onPress={() => setCalendarPopupVisible(true)}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>
+                    Regional Cal →
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 5 }}>
+                {weekDaysStrip.map((d) => (
+                  <TouchableOpacity
+                    key={d.dateStr}
+                    onPress={() => navigation.navigate('Calendar')}
+                    style={{
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingVertical: 6,
+                      borderRadius: 12,
+                      backgroundColor: d.isToday ? theme.accent : theme.trackBg,
+                      borderWidth: 1,
+                      borderColor: d.isToday ? theme.accent : theme.accentBorderRecessed,
+                    }}
+                  >
+                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: d.isToday ? '#FFFFFF' : theme.textMuted }}>
+                      {d.letter}
+                    </Text>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: d.isToday ? '#FFFFFF' : theme.text, marginTop: 1 }}>
+                      {d.dayNum}
+                    </Text>
+                    <View
+                      style={{
+                        width: 4.5,
+                        height: 4.5,
+                        borderRadius: 2.5,
+                        marginTop: 2,
+                        backgroundColor: d.hasTask ? (d.isToday ? '#FFFFFF' : theme.accent) : 'transparent',
+                      }}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </NeuCard>
+
+          {/* 3. Interactive Customizable Quick-Action Icon Dock (Drag ←/→ + Shapes + Colors) */}
           <View
             ref={(el) => registerTourTarget('home_quick_actions', el)}
             collapsable={false}
-            style={{ marginBottom: 12, gap: 8 }}
           >
-            <View style={styles.quickAddRow}>
-              <NeuButton
-                variant="coral"
-                size="sm"
-                theme={theme}
-                onPress={() => handleOpenQuickAddTask('')}
-                style={{ flex: 1 }}
-              >
-                <Ionicons name="add-circle-outline" size={15} color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>+ Task / MIT</Text>
-              </NeuButton>
-
-              <NeuButton
-                size="sm"
-                theme={theme}
-                onPress={() => {
-                  setFocusToolsTab('pomodoro');
-                  setFocusToolsVisible(true);
-                }}
-                style={{ flex: 1.08 }}
-              >
-                <Ionicons name="leaf-outline" size={14} color="#10B981" />
-                <Text style={{ color: theme.text, fontSize: 11.5, fontWeight: '700' }} numberOfLines={1}>
-                  Pomodoro & Yoga
-                </Text>
-              </NeuButton>
-            </View>
-
-            <View style={styles.quickAddRow}>
-              <View
-                ref={(el) => registerTourTarget('home_widget_studio', el)}
-                collapsable={false}
-                style={{ flex: 1 }}
-              >
-                <NeuButton
-                  size="sm"
-                  theme={theme}
-                  onPress={() => navigation.navigate('WidgetStudio', { initialTab: 'widget' })}
-                  style={{ width: '100%' }}
-                >
-                  <Ionicons name="grid-outline" size={14} color={theme.accent} />
-                  <Text style={{ color: theme.text, fontSize: 11.5, fontWeight: '700' }} numberOfLines={1}>
-                    Theme & Widgets
-                  </Text>
-                </NeuButton>
-              </View>
-
-              <NeuButton
-                size="sm"
-                theme={theme}
-                onPress={() => navigation.navigate('Notes')}
-                style={{ flex: 1.08 }}
-              >
-                <Ionicons name="bulb-outline" size={14} color={theme.accent} />
-                <Text style={{ color: theme.text, fontSize: 11.5, fontWeight: '700' }} numberOfLines={1}>
-                  Thinking Notes{voiceNotes.length > 0 ? ` (${voiceNotes.length})` : ''}
-                </Text>
-              </NeuButton>
-            </View>
-
-            {/* Slim Secondary Pill Strip */}
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <TouchableOpacity
-                onPress={() => setReminderModalVisible(true)}
-                style={[styles.slimPill, { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorderRecessed }]}
-              >
-                <Ionicons name="alarm-outline" size={13} color={theme.accent} />
-                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.text }}>+ Reminder</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setBrainDumpOpen((v) => !v)}
-                style={[
-                  styles.slimPill,
-                  {
-                    backgroundColor: brainDumpOpen || brainDumps.length > 0 ? theme.accentSoft : theme.surfaceElevated,
-                    borderColor: brainDumpOpen ? theme.accent : theme.accentBorderRecessed,
+            <HomeQuickIconDock
+              settings={settings}
+              theme={theme}
+              onSaveSetting={saveSettingValue}
+              items={[
+                {
+                  id: 'task',
+                  shortLabel: 'Task',
+                  icon: 'add-circle-outline',
+                  onPress: () => handleOpenQuickAddTask(''),
+                },
+                {
+                  id: 'pomodoro',
+                  shortLabel: 'Yoga/25m',
+                  icon: 'leaf-outline',
+                  onPress: () => {
+                    setFocusToolsTab('pomodoro');
+                    setFocusToolsVisible(true);
                   },
-                ]}
-              >
-                <Ionicons name="flash-outline" size={13} color={theme.accent} />
-                <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.text }}>
-                  Brain Dump{brainDumps.length > 0 ? ` (${brainDumps.length})` : ''}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => navigation.navigate('StickyNotes')}
-                style={[styles.slimPill, { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorderRecessed }]}
-              >
-                <Ionicons name="document-text-outline" size={13} color={theme.accent} />
-                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.text }}>
-                  Sticky{stickyNotes.length > 0 ? ` (${stickyNotes.length})` : ''}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setCalendarPopupVisible(true)}
-                style={[styles.slimPill, { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorderRecessed }]}
-              >
-                <Ionicons name="calendar-outline" size={13} color={theme.accent} />
-                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.text }}>Cal</Text>
-              </TouchableOpacity>
-            </View>
+                },
+                {
+                  id: 'themes',
+                  shortLabel: 'Themes',
+                  icon: 'color-palette-outline',
+                  onPress: () => navigation.navigate('ThemeSettings'),
+                },
+                {
+                  id: 'widgets',
+                  shortLabel: 'Widgets',
+                  icon: 'grid-outline',
+                  onPress: () => navigation.navigate('WidgetStudio'),
+                },
+                {
+                  id: 'notes',
+                  shortLabel: 'Notes',
+                  icon: 'bulb-outline',
+                  badge: voiceNotes.length > 0 ? String(voiceNotes.length) : '',
+                  onPress: () => navigation.navigate('Notes'),
+                },
+                {
+                  id: 'sticky',
+                  shortLabel: 'Sticky',
+                  icon: 'document-text-outline',
+                  badge: stickyNotes.length > 0 ? String(stickyNotes.length) : '',
+                  onPress: () => navigation.navigate('StickyNotes'),
+                },
+                {
+                  id: 'reminder',
+                  shortLabel: 'Remind',
+                  icon: 'alarm-outline',
+                  onPress: () => setReminderModalVisible(true),
+                },
+                {
+                  id: 'brain',
+                  shortLabel: 'Dump',
+                  icon: 'flash-outline',
+                  badge: brainDumps.length > 0 ? String(brainDumps.length) : '',
+                  onPress: () => setBrainDumpOpen((v) => !v),
+                },
+              ]}
+            />
           </View>
         </RollInView>
 
@@ -1192,13 +1387,13 @@ export default function HomeScreen({ navigation }) {
                   )}
                 </NeuCard>
 
-                {/* Screen-Time Impact + Per-App Timers */}
+                {/* Screen-Time Impact + Per-App Timers (Real Android UsageStats + Positive Nudges) */}
                 <NeuCard theme={theme} padding={14}>
                   <View style={styles.previewHeader}>
                     <View style={styles.previewTitleRow}>
                       <Ionicons name="phone-portrait-outline" size={14} color={impactColor} />
                       <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0, fontSize: 13.5 }]}>
-                        Screen-Time & App Limits
+                        Screen-Time & Limits
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -1206,13 +1401,45 @@ export default function HomeScreen({ navigation }) {
                       style={[styles.inlineBadge, { backgroundColor: theme.accentSoft }]}
                     >
                       <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>
-                        Set App Timers ({appTimers.filter((t) => Number(t.is_enabled) === 1).length})
+                        App Timers ({appTimers.filter((t) => Number(t.is_enabled) === 1).length})
                       </Text>
                     </TouchableOpacity>
                   </View>
 
-                  <View style={{ gap: 6, marginTop: 4 }}>
-                    {distractionApps.map((app) => (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '700', color: usageGranted ? '#10B981' : theme.textMuted }}>
+                      {usageGranted
+                        ? '● Live Android UsageStats'
+                        : nativeUsageAvailable
+                          ? '○ Enable Usage Access for real minutes'
+                          : '○ Expo Go preview · Live in APK'}
+                    </Text>
+                    {nativeUsageAvailable && !usageGranted ? (
+                      <TouchableOpacity onPress={openAndroidUsageAccessSettings}>
+                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>Grant →</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() =>
+                          triggerCelebration({
+                            mode: 'thinking_peacock',
+                            title: 'Flip Distraction to Learning!',
+                            subtitle: activeWindowTasks[0]?.title
+                              ? `Try 5m on: "${activeWindowTasks[0].title}"`
+                              : 'Swap 5m of scrolling for a quick win.',
+                            duration: 2100,
+                          })
+                        }
+                      >
+                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>
+                          Nudge ✨
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <View style={{ gap: 6, marginTop: 2 }}>
+                    {displayScreenTimeApps.map((app) => (
                       <View
                         key={app.name}
                         style={{
@@ -1225,24 +1452,34 @@ export default function HomeScreen({ navigation }) {
                           paddingVertical: 7,
                         }}
                       >
-                        <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.text }}>
+                        <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.text }} numberOfLines={1}>
                           {app.name}
                         </Text>
-                        <TouchableOpacity
-                          onPress={() => updateDistractionAppMinutes(app.name, -5)}
-                          style={styles.miniStep}
-                        >
-                          <Ionicons name="remove" size={14} color={theme.textMuted} />
-                        </TouchableOpacity>
-                        <Text style={{ width: 42, textAlign: 'center', fontSize: 11.5, fontWeight: '800', color: theme.text }}>
-                          {app.minutes}m
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => updateDistractionAppMinutes(app.name, 5)}
-                          style={styles.miniStep}
-                        >
-                          <Ionicons name="add" size={14} color={theme.accent} />
-                        </TouchableOpacity>
+                        {app.live ? (
+                          <View style={{ backgroundColor: 'rgba(16,185,129,0.14)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#10B981' }}>
+                              {app.minutes}m live
+                            </Text>
+                          </View>
+                        ) : (
+                          <>
+                            <TouchableOpacity
+                              onPress={() => updateDistractionAppMinutes(app.name, -5)}
+                              style={styles.miniStep}
+                            >
+                              <Ionicons name="remove" size={14} color={theme.textMuted} />
+                            </TouchableOpacity>
+                            <Text style={{ width: 42, textAlign: 'center', fontSize: 11.5, fontWeight: '800', color: theme.text }}>
+                              {app.minutes}m
+                            </Text>
+                            <TouchableOpacity
+                              onPress={() => updateDistractionAppMinutes(app.name, 5)}
+                              style={styles.miniStep}
+                            >
+                              <Ionicons name="add" size={14} color={theme.accent} />
+                            </TouchableOpacity>
+                          </>
+                        )}
                       </View>
                     ))}
                   </View>
@@ -1412,10 +1649,10 @@ export default function HomeScreen({ navigation }) {
             <TouchableOpacity
               onPress={() => {
                 handleApplyLiveTheme();
-                navigation.navigate('WidgetStudio', { initialTab: 'theme' });
+                navigation.navigate('ThemeSettings');
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accent }}>Studio →</Text>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accent }}>Themes →</Text>
             </TouchableOpacity>
           </View>
 
@@ -1815,6 +2052,28 @@ const styles = StyleSheet.create({
     maxWidth: 145,
   },
   presetText: { fontSize: 11.5, fontWeight: '600' },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  brandLogoSlot: {
+    padding: 3,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandTitle: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  headerDivider: {
+    height: 1,
+    backgroundColor: 'rgba(148, 163, 184, 0.2)',
+    marginBottom: 9,
+  },
   timerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trackLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },

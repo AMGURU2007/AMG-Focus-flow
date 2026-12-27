@@ -10,12 +10,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import CompanionMascot from './CompanionMascot';
 import NeuButton from './NeuButton';
 import NeuToggle from './NeuToggle';
 import { useApp } from '../context/AppContext';
 import { triggerLearningNudgeNotification } from '../services/notificationService';
 import {
   getTodayAppUsage,
+  hasNativeUsageStats,
   hasUsageAccess,
   openAndroidUsageAccessSettings,
 } from '../services/usageStatsService';
@@ -28,11 +30,13 @@ export default function AppTimersModal({ visible, onClose, theme }) {
     topLeftoverTask,
     saveAppTimerRule,
     toggleAppTimerRule,
+    triggerCelebration,
   } = useApp();
 
   const [usageApps, setUsageApps] = useState([]);
   const [accessGranted, setAccessGranted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const nativeAvailable = hasNativeUsageStats();
 
   const loadUsage = async () => {
     setLoading(true);
@@ -113,13 +117,23 @@ export default function AppTimersModal({ visible, onClose, theme }) {
 
   const handleTestNudge = async () => {
     const activeRule = (appTimers || []).find((t) => Number(t.is_enabled) === 1);
+    const appLabel = activeRule?.app_name || 'Instagram';
+    const mins = activeRule?.limit_minutes || 5;
+    triggerCelebration({
+      mode: 'thinking_peacock',
+      title: `⚡ ${mins}m on ${appLabel} — Switch to Focus!`,
+      subtitle: topLeftoverTask?.title
+        ? `Quick win waiting: "${topLeftoverTask.title}"`
+        : 'Positive nudge: turn scrolling into a 5-min study sprint!',
+      duration: 2100,
+    });
     const res = await triggerLearningNudgeNotification({
-      appName: activeRule?.app_name || 'Instagram',
-      minutes: activeRule?.limit_minutes || 5,
+      appName: appLabel,
+      minutes: mins,
       task: topLeftoverTask,
       packageName: activeRule?.package_name || 'com.instagram.android',
     });
-    if (!res.sent) {
+    if (!res.sent && nativeAvailable) {
       Alert.alert(
         'Notification Permission Needed',
         'Please allow notifications for AMG Focus Flow to preview heads-up Learning Nudges.'
@@ -138,10 +152,17 @@ export default function AppTimersModal({ visible, onClose, theme }) {
         >
           {/* Header */}
           <View style={styles.header}>
+            <CompanionMascot
+              companionId="peacock_thinking"
+              state="thinking"
+              accent={theme.accent}
+              size={44}
+              style={{ marginRight: 8 }}
+            />
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: theme.text }]}>App Timers & Nudges</Text>
               <Text style={{ fontSize: 11.5, color: theme.textMuted, marginTop: 2 }}>
-                Reverse-distraction alerts switch you back to learning
+                Positive distraction pulls you back to learning
               </Text>
             </View>
             <TouchableOpacity
@@ -151,6 +172,24 @@ export default function AppTimersModal({ visible, onClose, theme }) {
               <Ionicons name="close" size={18} color={theme.text} />
             </TouchableOpacity>
           </View>
+
+          {!nativeAvailable ? (
+            <View
+              style={{
+                backgroundColor: 'rgba(99, 102, 241, 0.12)',
+                borderColor: 'rgba(99, 102, 241, 0.35)',
+                borderWidth: 1,
+                borderRadius: 12,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                marginBottom: 9,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#6366F1', lineHeight: 14.5 }}>
+                Expo Go Mode: rules save to SQLite now. Real Android per-app UsageStatsManager minutes & live auto-nudges activate inside the standalone APK.
+              </Text>
+            </View>
+          ) : null}
 
           {/* Status Strip */}
           <View style={styles.statusRow}>

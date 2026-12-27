@@ -168,13 +168,14 @@ function AppLogoIconBase({
           width: size,
           height: size,
           borderRadius: size / 2,
-          overflow: 'hidden',
+          flexShrink: 0,
+          overflow: 'visible',
           transform: [{ scale: pressScale }],
         },
       ]}
     >
       {/* Anchored Sculpted Outer Ring + Dual-Color Static Progress Arc */}
-      <Svg width={size} height={size} viewBox="0 0 200 200">
+      <Svg width={size} height={size} viewBox="-8 -8 216 216">
         <Defs>
           <LinearGradient id={`ringOuter-${idSuffix}`} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0%" stopColor={outerHi} />
@@ -239,7 +240,7 @@ function AppLogoIconBase({
           },
         ]}
       >
-        <Svg width={size} height={size} viewBox="0 0 200 200">
+        <Svg width={size} height={size} viewBox="-8 -8 216 216">
           <Path
             d="M 88 76 C 85 74 81 76.2 81 79.8 L 81 120.2 C 81 123.8 85 126 88 124 L 125 103.8 C 128 102 128 98 125 96.2 Z"
             fill={playDark}
@@ -275,7 +276,7 @@ function AppLogoIconBase({
           animated && { transform: [{ rotate: handRotate }] },
         ]}
       >
-        <Svg width={size} height={size} viewBox="0 0 200 200">
+        <Svg width={size} height={size} viewBox="-8 -8 216 216">
           <Path
             d="M 100 100 L 100 66"
             stroke={accent}
@@ -289,18 +290,25 @@ function AppLogoIconBase({
 
       {/* Subtle diagonal glass light sheen gliding across the circular face */}
       {animated ? (
-        <Animated.View
+        <View
           pointerEvents="none"
           style={[
-            styles.sheenBand,
-            {
-              width: size * 0.34,
-              height: size * 1.7,
-              opacity: sheenOpacity,
-              transform: [{ rotate: '28deg' }, { translateX: sheenTranslate }],
-            },
+            StyleSheet.absoluteFill,
+            { borderRadius: size / 2, overflow: 'hidden' },
           ]}
-        />
+        >
+          <Animated.View
+            style={[
+              styles.sheenBand,
+              {
+                width: size * 0.34,
+                height: size * 1.7,
+                opacity: sheenOpacity,
+                transform: [{ rotate: '28deg' }, { translateX: sheenTranslate }],
+              },
+            ]}
+          />
+        </View>
       ) : null}
     </Animated.View>
   );

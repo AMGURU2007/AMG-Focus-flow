@@ -523,17 +523,17 @@ export default function SettingsScreen({ navigation }) {
               variant="coral"
               size="sm"
               theme={theme}
-              onPress={() => navigation.navigate('WidgetStudio', { initialTab: 'theme' })}
+              onPress={() => navigation.navigate('ThemeSettings')}
               style={{ flex: 1 }}
             >
               <Ionicons name="color-palette-outline" size={15} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11.5 }}>App Theme Kit</Text>
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11.5 }}>Theme Settings</Text>
             </NeuButton>
 
             <NeuButton
               size="sm"
               theme={theme}
-              onPress={() => navigation.navigate('WidgetStudio', { initialTab: 'widget' })}
+              onPress={() => navigation.navigate('WidgetStudio')}
               style={{ flex: 1 }}
             >
               <Ionicons name="grid-outline" size={15} color={theme.accent} />

@@ -32,6 +32,7 @@ import NotesScreen from './src/screens/NotesScreen';
 import StatsScreen from './src/screens/StatsScreen';
 import StickyNotesScreen from './src/screens/StickyNotesScreen';
 import QuickAddModalScreen from './src/screens/QuickAddModalScreen';
+import ThemeSettingsScreen from './src/screens/ThemeSettingsScreen';
 import WidgetStudioScreen from './src/screens/WidgetStudioScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { pinAndroidWidget } from './src/widget/widgetBridge';
@@ -61,6 +62,7 @@ function NeuBottomTabBar({ state, navigation }) {
   if (
     currentRouteName === 'Notes' ||
     currentRouteName === 'WidgetStudio' ||
+    currentRouteName === 'ThemeSettings' ||
     currentRouteName === 'StickyNotes'
   ) {
     return null;
@@ -318,6 +320,7 @@ function MainShell() {
           <Tab.Screen name="Notes" component={NotesScreen} options={{ unmountOnBlur: true }} />
           <Tab.Screen name="StickyNotes" component={StickyNotesScreen} options={{ unmountOnBlur: true }} />
           <Tab.Screen name="WidgetStudio" component={WidgetStudioScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="ThemeSettings" component={ThemeSettingsScreen} options={{ unmountOnBlur: true }} />
         </Tab.Navigator>
       </NavigationContainer>
 

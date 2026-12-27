@@ -258,41 +258,62 @@ function DraggableStickyNote({
           borderRadius,
           width: cardWidth > 0 ? cardWidth : '100%',
           minHeight: cardHeight,
-          opacity: isDone ? 0.75 : 1,
+          opacity: isDone ? 0.78 : 1,
+          borderWidth: 1,
+          borderColor: 'rgba(15, 23, 42, 0.12)',
+          borderBottomWidth: 3,
+          borderBottomColor: meta.edge || 'rgba(15, 23, 42, 0.16)',
           zIndex: dragging || resizing ? 50 : isPinned ? 18 : 2,
-          shadowOpacity: dragging || resizing ? 0.3 : 0.16,
-          shadowRadius: dragging || resizing ? 11 : 5,
-          elevation: dragging || resizing ? 12 : 3,
+          shadowColor: '#0F172A',
+          shadowOpacity: dragging || resizing ? 0.34 : 0.2,
+          shadowRadius: dragging || resizing ? 14 : 7,
+          shadowOffset: { width: 0, height: dragging || resizing ? 10 : 5 },
+          elevation: dragging || resizing ? 14 : 5,
           transform: [
             { translateX: pan.x },
             { translateY: pan.y },
             { scale: liftScale },
-            { rotate: dragging ? '-2deg' : restTilt },
+            { rotate: dragging ? '-2.2deg' : restTilt },
           ],
         },
       ]}
     >
-      {/* Top Paper Decoration */}
+      {/* Top Paper Decoration (Realistic tape, metallic pin, silver paperclip, or torn edge) */}
       {paperStyle === 'pushpin' ? (
-        <View style={[styles.pushpinDot, { backgroundColor: '#EF4444' }]} />
+        <View style={[styles.pushpinDot, { backgroundColor: '#EF4444', borderWidth: 2, borderColor: '#FCA5A5', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 4 }]} />
       ) : paperStyle === 'paperclip' ? (
-        <View style={{ alignSelf: 'flex-end', marginTop: 2, marginRight: 6 }}>
-          <Ionicons name="attach" size={16} color="#475569" />
+        <View style={{ alignSelf: 'flex-end', marginTop: -6, marginRight: 8, backgroundColor: '#E2E8F0', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#94A3B8' }}>
+          <Ionicons name="attach" size={14} color="#334155" />
         </View>
       ) : paperStyle === 'torn' ? (
         <View
           style={{
-            height: 6,
+            height: 7,
             marginHorizontal: -11,
             marginBottom: 4,
             backgroundColor: meta.edge,
-            borderBottomWidth: 1,
+            borderBottomWidth: 1.2,
             borderStyle: 'dashed',
-            borderBottomColor: 'rgba(0,0,0,0.14)',
+            borderBottomColor: 'rgba(15,23,42,0.18)',
           }}
         />
       ) : (
-        <View style={[styles.adhesiveStrip, { backgroundColor: 'rgba(255,255,255,0.48)' }]} />
+        <View
+          style={[
+            styles.adhesiveStrip,
+            {
+              backgroundColor: 'rgba(255,255,255,0.58)',
+              width: 58,
+              height: 11,
+              borderRadius: 2,
+              marginTop: -6,
+              marginBottom: 5,
+              borderWidth: 0.6,
+              borderColor: 'rgba(15,23,42,0.1)',
+              transform: [{ rotate: '-1deg' }],
+            },
+          ]}
+        />
       )}
 
       {/* Top Drag / Controls Handle */}
@@ -351,11 +372,35 @@ function DraggableStickyNote({
         <View
           pointerEvents="none"
           style={{
-            borderTopWidth: 1,
-            borderBottomWidth: 1,
-            borderColor: 'rgba(15,23,42,0.14)',
-            height: 22,
-            marginBottom: -22,
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            top: 46,
+            bottom: 16,
+            justifyContent: 'space-evenly',
+          }}
+        >
+          <View style={{ height: 1, backgroundColor: 'rgba(15,23,42,0.12)' }} />
+          <View style={{ height: 1, backgroundColor: 'rgba(15,23,42,0.12)' }} />
+          <View style={{ height: 1, backgroundColor: 'rgba(15,23,42,0.12)' }} />
+          <View style={{ height: 1, backgroundColor: 'rgba(15,23,42,0.12)' }} />
+        </View>
+      ) : null}
+
+      {paperStyle === 'curled' ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: 0,
+            height: 0,
+            borderStyle: 'solid',
+            borderRightWidth: 18,
+            borderTopWidth: 18,
+            borderRightColor: 'rgba(15,23,42,0.12)',
+            borderTopColor: 'transparent',
           }}
         />
       ) : null}

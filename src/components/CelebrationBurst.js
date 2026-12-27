@@ -1,110 +1,190 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import CompanionMascot from './CompanionMascot';
+import { MOTIVATIONAL_POPUP_PRESETS } from '../assets/companionAssets';
 
-const PARTICLES = [
-  { dx: -110, dy: -85, rot: '-25deg', icon: 'flag' },
-  { dx: 110, dy: -80, rot: '24deg', icon: 'flag' },
-  { dx: -72, dy: -120, rot: '-18deg', icon: 'sparkles' },
-  { dx: 74, dy: -118, rot: '18deg', icon: 'sparkles' },
-  { dx: -135, dy: -35, rot: '-35deg', icon: 'star' },
-  { dx: 135, dy: -32, rot: '35deg', icon: 'star' },
-  { dx: -38, dy: -138, rot: '-10deg', icon: 'ellipse' },
-  { dx: 42, dy: -132, rot: '12deg', icon: 'ellipse' },
+const BURST_ITEMS = [
+  { dx: -116, dy: -82, rot: '-20deg', glyph: '❤️' },
+  { dx: 118, dy: -78, rot: '22deg', glyph: '✨' },
+  { dx: -76, dy: -124, rot: '-14deg', glyph: '👍' },
+  { dx: 76, dy: -122, rot: '16deg', glyph: '💖' },
+  { dx: -136, dy: -22, rot: '-28deg', glyph: '⭐' },
+  { dx: 138, dy: -24, rot: '26deg', glyph: '🔥' },
+  { dx: -40, dy: -140, rot: '-10deg', glyph: '😍' },
+  { dx: 44, dy: -136, rot: '12deg', glyph: '🎉' },
 ];
 
+const THINK_ITEMS = [
+  { dx: -102, dy: -88, rot: '-12deg', glyph: '💡' },
+  { dx: 104, dy: -82, rot: '14deg', glyph: '🧠' },
+  { dx: -64, dy: -122, rot: '-8deg', glyph: '✨' },
+  { dx: 66, dy: -120, rot: '10deg', glyph: '📚' },
+  { dx: -124, dy: -26, rot: '-18deg', glyph: '⚡' },
+  { dx: 124, dy: -28, rot: '18deg', glyph: '🎯' },
+];
+
+const HEART_ITEMS = [
+  { dx: -112, dy: -84, rot: '-16deg', glyph: '❤️' },
+  { dx: 114, dy: -80, rot: '18deg', glyph: '💖' },
+  { dx: -72, dy: -128, rot: '-10deg', glyph: '😍' },
+  { dx: 74, dy: -124, rot: '14deg', glyph: '💕' },
+  { dx: -132, dy: -24, rot: '-22deg', glyph: '💗' },
+  { dx: 134, dy: -24, rot: '22deg', glyph: '✨' },
+];
+
+function resolvePreset(celebration) {
+  const mode = String(celebration?.mode || 'dance_peacock').toLowerCase();
+  if (mode === 'welcome') return MOTIVATIONAL_POPUP_PRESETS.welcome;
+  if (mode === 'thinking' || mode === 'thinking_peacock' || mode === 'nudge') {
+    return MOTIVATIONAL_POPUP_PRESETS.thinking_peacock;
+  }
+  if (mode === 'heart_eyes') return MOTIVATIONAL_POPUP_PRESETS.heart_eyes;
+  if (mode === 'hearts_burst') return MOTIVATIONAL_POPUP_PRESETS.hearts_burst;
+  if (mode === 'thumbs_up' || mode === 'water') return MOTIVATIONAL_POPUP_PRESETS.thumbs_up;
+  if (mode === 'dance_spark' || mode === 'spark') return MOTIVATIONAL_POPUP_PRESETS.dance_spark;
+  if (mode === 'milestone') return MOTIVATIONAL_POPUP_PRESETS.milestone;
+  return MOTIVATIONAL_POPUP_PRESETS.dance_peacock;
+}
+
+/**
+ * Reusable Lively "Positive Distraction to Learn" Motivational Pop-Up Overlay.
+ * Lightweight native-driver animations (0 extra dependencies, minimal RAM).
+ * Tap anywhere on the card to dismiss early.
+ */
 export default function CelebrationBurst({ celebration, theme }) {
   const anim = useRef(new Animated.Value(0)).current;
+  const [dismissedId, setDismissedId] = useState(null);
+
+  const isVisible = Boolean(celebration?.visible) && celebration?.id !== dismissedId;
 
   useEffect(() => {
-    if (!celebration?.visible) return;
+    if (!isVisible) return;
     anim.setValue(0);
+    const dur =
+      celebration.mode === 'welcome'
+        ? 2100
+        : celebration.mode === 'thinking' || celebration.mode === 'milestone'
+          ? 2000
+          : 1550;
     Animated.timing(anim, {
       toValue: 1,
-      duration: celebration.mode === 'welcome' ? 1600 : 1050,
+      duration: dur,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [celebration?.id, celebration?.visible, celebration?.mode, anim]);
+  }, [celebration?.id, isVisible, celebration?.mode, anim]);
 
-  if (!celebration?.visible) return null;
+  if (!isVisible) return null;
 
-  const isWelcome = celebration.mode === 'welcome';
-  const badgeScale = anim.interpolate({
-    inputRange: [0, 0.25, 0.78, 1],
-    outputRange: [0.65, 1.05, 1, 0.9],
+  const preset = resolvePreset(celebration);
+  const accentColor = celebration.accent || theme?.accent || preset.accent;
+  const isThinking = preset.id === 'thinking_peacock';
+  const isHearts = preset.id === 'heart_eyes' || preset.id === 'hearts_burst';
+  const particles = isThinking ? THINK_ITEMS : isHearts ? HEART_ITEMS : BURST_ITEMS;
+
+  const cardScale = anim.interpolate({
+    inputRange: [0, 0.14, 0.24, 0.82, 1],
+    outputRange: [0.55, 1.06, 1, 1, 0.88],
   });
-  const badgeOpacity = anim.interpolate({
-    inputRange: [0, 0.16, 0.78, 1],
+  const cardOpacity = anim.interpolate({
+    inputRange: [0, 0.12, 0.82, 1],
     outputRange: [0, 1, 1, 0],
   });
+  const cardLift = anim.interpolate({
+    inputRange: [0, 0.18, 0.82, 1],
+    outputRange: [26, 0, -4, -18],
+  });
 
-  const palette = [theme.accent, '#10B981', theme.accentLight, '#F59E0B'];
+  const companionToShow = celebration.companionId || preset.companionId;
+  const companionState = celebration.companionState || preset.state;
 
   return (
-    <View style={styles.root} pointerEvents="none">
-      <View style={styles.anchor}>
-        {PARTICLES.map((p, idx) => {
-          const factor = isWelcome ? 1 : 0.65;
+    <View style={styles.root} pointerEvents="box-none">
+      <View style={styles.anchor} pointerEvents="box-none">
+        {particles.map((p, idx) => {
           const tx = anim.interpolate({
-            inputRange: [0, 0.7, 1],
-            outputRange: [0, p.dx * factor, p.dx * factor * 1.15],
+            inputRange: [0, 0.65, 1],
+            outputRange: [0, p.dx * 0.9, p.dx * 1.12],
           });
           const ty = anim.interpolate({
-            inputRange: [0, 0.6, 1],
-            outputRange: [0, p.dy * factor, p.dy * factor + 28],
+            inputRange: [0, 0.55, 1],
+            outputRange: [0, p.dy * 0.9, p.dy * 0.9 + 34],
           });
           const op = anim.interpolate({
-            inputRange: [0, 0.15, 0.7, 1],
-            outputRange: [0, 1, 0.9, 0],
+            inputRange: [0, 0.12, 0.65, 1],
+            outputRange: [0, 1, 0.92, 0],
+          });
+          const sc = anim.interpolate({
+            inputRange: [0, 0.2, 0.65, 1],
+            outputRange: [0.4, 1.18, 0.96, 0.65],
           });
           return (
             <Animated.View
-              key={idx}
+              key={`${celebration.id}-p-${idx}`}
+              pointerEvents="none"
               style={[
                 styles.particle,
                 {
                   opacity: op,
-                  transform: [{ translateX: tx }, { translateY: ty }, { rotate: p.rot }],
+                  transform: [
+                    { translateX: tx },
+                    { translateY: ty },
+                    { rotate: p.rot },
+                    { scale: sc },
+                  ],
                 },
               ]}
             >
-              <Ionicons
-                name={p.icon}
-                size={isWelcome ? 20 : 14}
-                color={palette[idx % palette.length]}
-              />
+              <Text style={styles.glyphText}>{p.glyph}</Text>
             </Animated.View>
           );
         })}
 
-        <Animated.View
-          style={[
-            styles.badge,
-            {
-              backgroundColor: theme.surfaceElevated,
-              borderColor: theme.accent,
-              opacity: badgeOpacity,
-              transform: [{ scale: badgeScale }],
-            },
-          ]}
-        >
-          <Ionicons
-            name={isWelcome ? 'flag' : 'sparkles'}
-            size={isWelcome ? 20 : 16}
-            color={theme.accent}
-          />
-          <View>
-            <Text style={[styles.title, { color: theme.text }]}>
-              {celebration.title || (isWelcome ? 'Welcome!' : 'Done!')}
-            </Text>
-            {celebration.subtitle ? (
-              <Text style={[styles.sub, { color: theme.textMuted }]}>
-                {celebration.subtitle}
+        <Pressable onPress={() => setDismissedId(celebration.id)}>
+          <Animated.View
+            style={[
+              styles.card,
+              {
+                backgroundColor: theme?.surfaceElevated || '#FFFFFF',
+                borderColor: accentColor,
+                opacity: cardOpacity,
+                transform: [{ translateY: cardLift }, { scale: cardScale }],
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.mascotWrap,
+                { backgroundColor: theme?.trackBg || 'rgba(15,23,42,0.06)' },
+              ]}
+            >
+              <CompanionMascot
+                companionId={companionToShow}
+                state={companionState}
+                mood={isHearts ? 'heart' : isThinking ? 'thinking' : 'happy'}
+                accent={accentColor}
+                size={68}
+                showPulseRing
+                showMoodBadge
+              />
+            </View>
+
+            <View style={{ flexShrink: 1, maxWidth: 205 }}>
+              <View style={styles.kickerRow}>
+                <Text style={styles.emojiChip}>{preset.emojiBadge}</Text>
+                <Text style={[styles.kicker, { color: accentColor }]}>
+                  {isThinking ? 'POSITIVE NUDGE' : 'MOMENTUM BOOST'}
+                </Text>
+              </View>
+              <Text style={[styles.title, { color: theme?.text || '#0F172A' }]} numberOfLines={2}>
+                {celebration.title || preset.defaultTitle}
               </Text>
-            ) : null}
-          </View>
-        </Animated.View>
+              <Text style={[styles.sub, { color: theme?.textMuted || '#64748B' }]} numberOfLines={2}>
+                {celebration.subtitle || preset.defaultSubtitle}
+              </Text>
+            </View>
+          </Animated.View>
+        </Pressable>
       </View>
     </View>
   );
@@ -113,9 +193,10 @@ export default function CelebrationBurst({ celebration, theme }) {
 const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 200,
+    zIndex: 260,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 22,
   },
   anchor: {
     alignItems: 'center',
@@ -124,26 +205,53 @@ const styles = StyleSheet.create({
   particle: {
     position: 'absolute',
   },
-  badge: {
+  glyphText: {
+    fontSize: 22,
+  },
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 999,
-    borderWidth: 1.5,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 26,
+    borderWidth: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 16,
+  },
+  mascotWrap: {
+    width: 74,
+    height: 74,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+  },
+  emojiChip: {
+    fontSize: 13,
+  },
+  kicker: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   title: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
+    letterSpacing: -0.2,
   },
   sub: {
     fontSize: 11.5,
     fontWeight: '600',
+    marginTop: 2,
+    lineHeight: 15.5,
   },
 });
