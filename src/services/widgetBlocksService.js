@@ -10,6 +10,7 @@
  * - 30-Day Habit Consistency Heatmap computation from local SQLite tasks & logs
  * - Reactive Smiley Companion SVG (`happy` 😊, `heart` ❤️, `sad` 😢)
  */
+import { buildCompanionSvg } from './companionSvgFactory';
 import { getSetting, setSetting } from '../db/database';
 import { formatDateYYYYMMDD } from './taskWindowEngine';
 
@@ -56,19 +57,20 @@ export function applyHexOpacity(hex6 = '#FFFFFF', opacity = 0.88, minVal = 0.15)
 /**
  * Resolves the Premium One UI / iOS Widget Surface Designs + Custom Photo Overlay (`20%`–`85%`)
  * using 8-digit `#RRGGBBAA` colors compatible with `react-native-android-widget`.
- * Designs: `frosted_obsidian`, `minimal_ivory`, `glass_aura`, `exam_focus`, `pastel`, `custom_photo`
- * (plus backward-compatible `frosted`, `matte_slate`, `paper_grain`, `dark`, `light`).
+ * Designs: `minimal_ivory` (Default Notebook), `peacock_royal`, `saraswati_gold`, `vrindavan_flute`,
+ * `vel_saffron`, `frosted_obsidian`, `glass_aura`, `exam_focus`, `pastel_calm`, `aurora_violet`,
+ * `sakura_silk`, `custom_photo` (plus legacy aliases `frosted`, `matte_slate`, `paper_grain`, `pastel`).
  */
 export function resolveModularWidgetPalette({
-  surfaceStyle = 'frosted',
+  surfaceStyle = 'minimal_ivory',
   isDark = false,
-  opacity = 0.88,
+  opacity = 0.92,
   accentColor = '#FF5A36',
   photoOverlayMode = 'dark',
   photoOverlayOpacity = 0.52,
 } = {}) {
-  const styleKey = String(surfaceStyle || 'frosted').toLowerCase();
-  const effOpacity = Number.isFinite(Number(opacity)) ? Number(opacity) : 0.88;
+  const styleKey = String(surfaceStyle || 'minimal_ivory').toLowerCase();
+  const effOpacity = Number.isFinite(Number(opacity)) ? Number(opacity) : 0.92;
   const cleanAcc = /^#[0-9A-Fa-f]{6}/.test(String(accentColor || '')) ? accentColor.slice(0, 7) : '#FF5A36';
 
   if (styleKey === 'custom_photo') {
@@ -94,6 +96,84 @@ export function resolveModularWidgetPalette({
       textMain: '#F8FAFC',
       textMuted: '#E2E8F0',
       ringTrack: '#FFFFFF38',
+    };
+  }
+
+  if (styleKey === 'peacock_royal') {
+    return {
+      bg: applyHexOpacity('#0C2836', Math.max(0.86, effOpacity)),
+      border: '#2DD4BF80',
+      innerHighlight: '#5EEAD433',
+      cardBg: applyHexOpacity('#113B4D', Math.min(1, effOpacity + 0.04)),
+      recessedBg: '#071B26CC',
+      textMain: '#F0FDFA',
+      textMuted: '#99F6E4',
+      ringTrack: '#2DD4BF33',
+    };
+  }
+
+  if (styleKey === 'saraswati_gold') {
+    return {
+      bg: applyHexOpacity('#FFFDF7', Math.max(0.92, effOpacity)),
+      border: '#D9770688',
+      innerHighlight: '#FDE68A80',
+      cardBg: '#FFFFFF',
+      recessedBg: '#FEF6DF',
+      textMain: '#422006',
+      textMuted: '#92400E',
+      ringTrack: '#FDE68A',
+    };
+  }
+
+  if (styleKey === 'vrindavan_flute') {
+    return {
+      bg: applyHexOpacity('#132E4D', Math.max(0.88, effOpacity)),
+      border: '#60A5FA77',
+      innerHighlight: '#93C5FD33',
+      cardBg: applyHexOpacity('#1B416B', Math.min(1, effOpacity + 0.04)),
+      recessedBg: '#0C2038CC',
+      textMain: '#EFF6FF',
+      textMuted: '#BFDBFE',
+      ringTrack: '#60A5FA33',
+    };
+  }
+
+  if (styleKey === 'vel_saffron') {
+    return {
+      bg: applyHexOpacity('#1E1A1C', Math.max(0.9, effOpacity)),
+      border: '#FB923C88',
+      innerHighlight: '#FDBA7433',
+      cardBg: applyHexOpacity('#2C2425', Math.min(1, effOpacity + 0.04)),
+      recessedBg: '#120F11D9',
+      textMain: '#FFF7ED',
+      textMuted: '#FED7AA',
+      ringTrack: '#FB923C33',
+    };
+  }
+
+  if (styleKey === 'aurora_violet') {
+    return {
+      bg: applyHexOpacity('#17142B', Math.max(0.88, effOpacity)),
+      border: '#A78BFA77',
+      innerHighlight: '#C4B5FD2B',
+      cardBg: applyHexOpacity('#241F42', Math.min(1, effOpacity + 0.04)),
+      recessedBg: '#0F0D1ECC',
+      textMain: '#F5F3FF',
+      textMuted: '#DDD6FE',
+      ringTrack: '#A78BFA33',
+    };
+  }
+
+  if (styleKey === 'sakura_silk') {
+    return {
+      bg: applyHexOpacity('#FFF5F8', Math.max(0.92, effOpacity)),
+      border: '#F472B666',
+      innerHighlight: '#FFFFFFDD',
+      cardBg: '#FFFFFF',
+      recessedBg: '#FCE7F3',
+      textMain: '#500724',
+      textMuted: '#9D174D',
+      ringTrack: '#FBCFE8',
     };
   }
 
@@ -398,66 +478,23 @@ export async function cycleSmileyWidgetInteraction(burstHearts = true, explicitM
 }
 
 export function buildSmileyCompanionSvg({
+  companionId = 'study_book',
   mood = 'happy',
+  state = 'idle',
   accent = '#FF5A36',
   eyeDir = 'right',
   showHearts = false,
   size = 52,
 } = {}) {
   const resolvedMood = mood === 'sad' ? 'sad' : mood === 'heart' || showHearts ? 'heart' : 'happy';
-
-  if (resolvedMood === 'sad') {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 52 52">
-      <circle cx="26" cy="27" r="19" fill="#FDE047" stroke="#EAB308" stroke-width="1.5" />
-      <path d="M14 17 L21 20" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" />
-      <path d="M38 17 L31 20" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" />
-      <circle cx="19" cy="23.5" r="3.6" fill="#FFFFFF" />
-      <circle cx="33" cy="23.5" r="3.6" fill="#FFFFFF" />
-      <circle cx="19" cy="24.3" r="2.0" fill="#1E293B" />
-      <circle cx="33" cy="24.3" r="2.0" fill="#1E293B" />
-      <path d="M16.5 28 C14.8 31.5, 14.8 34.5, 16.5 34.5 C18.2 34.5, 18.2 31.5, 16.5 28 Z" fill="#38BDF8" />
-      <path d="M35.5 29 C33.8 32.5, 33.8 35.5, 35.5 35.5 C37.2 35.5, 37.2 32.5, 35.5 29 Z" fill="#0EA5E9" />
-      <path d="M19.5 36.5 Q26 31.2 32.5 36.5" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round" fill="none" />
-    </svg>`;
-  }
-
-  if (resolvedMood === 'heart') {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 52 52">
-      <circle cx="26" cy="27" r="19" fill="#FFE066" stroke="#F59E0B" stroke-width="1.5" />
-      <ellipse cx="15" cy="30" rx="3.4" ry="2.0" fill="#FB7185" fill-opacity="0.65" />
-      <ellipse cx="37" cy="30" rx="3.4" ry="2.0" fill="#FB7185" fill-opacity="0.65" />
-      <path d="M19 20 C17.4 17.8, 14.2 18.5, 14.2 21.2 C14.2 23.8, 19 26.6, 19 26.6 C19 26.6, 23.8 23.8, 23.8 21.2 C23.8 18.5, 20.6 17.8, 19 20 Z" fill="#E11D48" />
-      <path d="M33 20 C31.4 17.8, 28.2 18.5, 28.2 21.2 C28.2 23.8, 33 26.6, 33 26.6 C33 26.6, 37.8 23.8, 37.8 21.2 C37.8 18.5, 34.6 17.8, 33 20 Z" fill="#E11D48" />
-      <path d="M18.5 32 Q26 39.2 33.5 32" stroke="#1E293B" stroke-width="2.3" stroke-linecap="round" fill="none" />
-      <path d="M8.5 10.5 C7 8.5, 4 9, 4 11.5 C4 13.7, 8.5 16.3, 8.5 16.3 C8.5 16.3, 13 13.7, 13 11.5 C13 9, 10 8.5, 8.5 10.5 Z" fill="#FF4D6D" />
-      <path d="M44 7.5 C42.7 5.8, 40.2 6.3, 40.2 8.4 C40.2 10.3, 44 12.6, 44 12.6 C44 12.6, 47.8 10.3, 47.8 8.4 C47.8 6.3, 45.3 5.8, 44 7.5 Z" fill="${accent}" />
-      <path d="M46 39 C45 37.7, 43 38, 43 39.6 C43 41, 46 42.7, 46 42.7 C46 42.7, 49 41, 49 39.6 C49 38, 47 37.7, 46 39 Z" fill="#EC4899" />
-    </svg>`;
-  }
-
-  const shiftMap = {
-    left: { dx: -2.4, dy: 0 },
-    right: { dx: 2.4, dy: -0.4 },
-    up: { dx: 0, dy: -2.4 },
-    center: { dx: 0, dy: 0 },
-  };
-  const shift = shiftMap[eyeDir] || shiftMap.right;
-  const lx = (19 + shift.dx).toFixed(1);
-  const rx = (33 + shift.dx).toFixed(1);
-  const ey = (22 + shift.dy).toFixed(1);
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 52 52">
-    <circle cx="26" cy="27" r="19" fill="#FFE066" stroke="#F59E0B" stroke-width="1.5" />
-    <ellipse cx="15.5" cy="29.5" rx="3.2" ry="1.9" fill="#FB7185" fill-opacity="0.55" />
-    <ellipse cx="36.5" cy="29.5" rx="3.2" ry="1.9" fill="#FB7185" fill-opacity="0.55" />
-    <circle cx="19" cy="22" r="4.1" fill="#FFFFFF" />
-    <circle cx="33" cy="22" r="4.1" fill="#FFFFFF" />
-    <circle cx="${lx}" cy="${ey}" r="2.2" fill="#1E293B" />
-    <circle cx="${rx}" cy="${ey}" r="2.2" fill="#1E293B" />
-    <circle cx="${(Number(lx) - 0.7).toFixed(1)}" cy="${(Number(ey) - 0.7).toFixed(1)}" r="0.7" fill="#FFFFFF" />
-    <circle cx="${(Number(rx) - 0.7).toFixed(1)}" cy="${(Number(ey) - 0.7).toFixed(1)}" r="0.7" fill="#FFFFFF" />
-    <path d="M19 32 Q26 36.5 33 32" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round" fill="none" />
-  </svg>`;
+  return buildCompanionSvg({
+    companionId,
+    mood: resolvedMood,
+    state: resolvedMood === 'heart' ? 'celebrate' : resolvedMood === 'sad' ? 'sad' : state,
+    accent,
+    eyeDir,
+    size,
+  });
 }
 
 export function buildLiveGraphSvg({

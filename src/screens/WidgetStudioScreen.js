@@ -20,6 +20,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import ColorWheelPicker from '../components/ColorWheelPicker';
+import CompanionMascot from '../components/CompanionMascot';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
@@ -30,7 +31,9 @@ import {
   CARD_STYLES,
   COCKPIT_MODES,
   COLOR_THEMES,
+  COMPANION_OPTIONS,
   DENSITY_MODES,
+  THEME_COLLECTIONS,
   hexToRgba,
 } from '../theme/tokens';
 import { setWidgetNoteMapping } from '../db/database';
@@ -116,93 +119,21 @@ function MiniRingPreview({ ratio = 0.53, color = '#FF5A36', trackBg = '#DCE2EC',
   );
 }
 
-function AnimatedSmileyPreview({ accent = '#FF5A36', mood = 'happy', onTap }) {
-  const bounce = useRef(new Animated.Value(1)).current;
-  const floatAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    floatAnim.setValue(0);
-    bounce.setValue(0.88);
-    Animated.parallel([
-      Animated.spring(bounce, {
-        toValue: 1,
-        friction: 4,
-        tension: 125,
-        useNativeDriver: true,
-      }),
-      Animated.timing(floatAnim, {
-        toValue: 1,
-        duration: 820,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [mood, bounce, floatAnim]);
-
-  const translateY = floatAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [2, mood === 'sad' ? 8 : -11],
-  });
-
-  const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : '😊 Happy';
+function AnimatedSmileyPreview({ accent = '#FF5A36', mood = 'happy', companionId = 'study_book', state = 'idle', onTap }) {
+  const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : state === 'focus' ? '⚡ Focus' : '😊 Ready';
   const captionCol = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : '#64748B';
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onTap} style={{ alignItems: 'center' }}>
-      <Animated.View style={{ transform: [{ scale: bounce }], width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        <Svg width={42} height={42} viewBox="0 0 52 52">
-          <Circle cx="26" cy="27" r="19" fill={mood === 'sad' ? '#FDE047' : '#FFE066'} stroke="#F59E0B" strokeWidth="1.6" />
-          {mood === 'sad' ? (
-            <>
-              <Path d="M14 17 L21 20" stroke="#1E293B" strokeWidth="1.8" strokeLinecap="round" />
-              <Path d="M38 17 L31 20" stroke="#1E293B" strokeWidth="1.8" strokeLinecap="round" />
-              <Circle cx="19" cy="23.5" r="3.6" fill="#FFFFFF" />
-              <Circle cx="33" cy="23.5" r="3.6" fill="#FFFFFF" />
-              <Circle cx="19" cy="24.3" r="2.0" fill="#1E293B" />
-              <Circle cx="33" cy="24.3" r="2.0" fill="#1E293B" />
-              <Path d="M16.5 28 C14.8 31.5, 14.8 34.5, 16.5 34.5 C18.2 34.5, 18.2 31.5, 16.5 28 Z" fill="#38BDF8" />
-              <Path d="M35.5 29 C33.8 32.5, 33.8 35.5, 35.5 35.5 C37.2 35.5, 37.2 32.5, 35.5 29 Z" fill="#0EA5E9" />
-              <Path d="M19.5 36.5 Q26 31.2 32.5 36.5" stroke="#1E293B" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-            </>
-          ) : mood === 'heart' ? (
-            <>
-              <Ellipse cx="15" cy="30" rx="3.4" ry="2.0" fill="#FB7185" fillOpacity="0.65" />
-              <Ellipse cx="37" cy="30" rx="3.4" ry="2.0" fill="#FB7185" fillOpacity="0.65" />
-              <Path d="M19 20 C17.4 17.8, 14.2 18.5, 14.2 21.2 C14.2 23.8, 19 26.6, 19 26.6 C19 26.6, 23.8 23.8, 23.8 21.2 C23.8 18.5, 20.6 17.8, 19 20 Z" fill="#E11D48" />
-              <Path d="M33 20 C31.4 17.8, 28.2 18.5, 28.2 21.2 C28.2 23.8, 33 26.6, 33 26.6 C33 26.6, 37.8 23.8, 37.8 21.2 C37.8 18.5, 34.6 17.8, 33 20 Z" fill="#E11D48" />
-              <Path d="M18.5 32 Q26 39.2 33.5 32" stroke="#1E293B" strokeWidth="2.3" strokeLinecap="round" fill="none" />
-            </>
-          ) : (
-            <>
-              <Ellipse cx="15.5" cy="29.5" rx="3.2" ry="1.9" fill="#FB7185" fillOpacity="0.55" />
-              <Ellipse cx="36.5" cy="29.5" rx="3.2" ry="1.9" fill="#FB7185" fillOpacity="0.55" />
-              <Circle cx="19" cy="22" r="4.1" fill="#FFFFFF" />
-              <Circle cx="33" cy="22" r="4.1" fill="#FFFFFF" />
-              <Circle cx="20.5" cy="21.8" r="2.2" fill="#0F172A" />
-              <Circle cx="34.5" cy="21.8" r="2.2" fill="#0F172A" />
-              <Path d="M19 32 Q26 36.5 33 32" stroke="#1E293B" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-            </>
-          )}
-        </Svg>
-
-        {mood === 'heart' ? (
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -2,
-              left: 0,
-              right: 0,
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              transform: [{ translateY }],
-            }}
-          >
-            <Text style={{ fontSize: 10, color: '#FF4D6D' }}>♥</Text>
-            <Text style={{ fontSize: 11, color: accent }}>♥</Text>
-          </Animated.View>
-        ) : null}
-      </Animated.View>
+      <CompanionMascot
+        companionId={companionId}
+        mood={mood}
+        state={state}
+        accent={accent}
+        size={44}
+        showPulseRing={state === 'focus'}
+        onPress={onTap}
+      />
       <Text style={{ fontSize: 8.5, fontWeight: '800', color: captionCol, marginTop: -1 }}>
         {caption}
       </Text>
@@ -250,6 +181,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
     themeModeSetting,
     effectiveBaseMode,
     cockpitMode,
+    companionId,
     applyAppearanceSettings,
     settings,
     tasks,
@@ -283,27 +215,31 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
   const [templateId, setTemplateId] = useState(settings.widget_template_id || 'classic');
   const [shapeId, setShapeId] = useState(settings.widget_shape || 'card_4x3');
   const [surfaceStyle, setSurfaceStyle] = useState(() => {
-    const raw = settings.widget_surface_style || 'frosted';
-    if (
-      [
-        'frosted',
-        'frosted_obsidian',
-        'minimal_ivory',
-        'glass_aura',
-        'exam_focus',
-        'pastel_calm',
-        'pastel',
-        'matte_slate',
-        'paper_grain',
-        'custom_photo',
-      ].includes(raw)
-    ) {
-      return raw;
-    }
-    if (raw === 'dark') return 'matte_slate';
-    if (raw === 'light') return 'paper_grain';
-    return 'frosted';
+    const raw = settings.widget_surface_style || 'minimal_ivory';
+    const valid = [
+      'minimal_ivory',
+      'peacock_royal',
+      'saraswati_gold',
+      'vrindavan_flute',
+      'vel_saffron',
+      'aurora_violet',
+      'sakura_silk',
+      'frosted',
+      'frosted_obsidian',
+      'glass_aura',
+      'exam_focus',
+      'pastel_calm',
+      'pastel',
+      'matte_slate',
+      'paper_grain',
+      'custom_photo',
+    ];
+    if (valid.includes(raw)) return raw;
+    if (raw === 'dark') return 'frosted_obsidian';
+    if (raw === 'light') return 'minimal_ivory';
+    return 'minimal_ivory';
   });
+  const [previewEmptyMode, setPreviewEmptyMode] = useState(false);
   const [bgPhotoUri, setBgPhotoUri] = useState(settings.widget_bg_photo_uri || '');
   const [bgOverlayMode, setBgOverlayMode] = useState(settings.widget_bg_overlay_mode || 'dark');
   const [bgOverlayOpacity, setBgOverlayOpacity] = useState(() => {
@@ -505,6 +441,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           streakDays: analytics.streakDays || 0,
           pinnedStickyNote: pickPinnedStickyNote(stickyNotes),
           growthData,
+          companionId,
           smileyMood: previewMood,
           primaryExam,
           bgPhotoUri,
@@ -652,6 +589,8 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             <AnimatedSmileyPreview
               accent={accent}
               mood={previewMood}
+              companionId={companionId}
+              state={isTimerRunning ? 'focus' : 'idle'}
               onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
             />
             <View style={[styles.playPreview, { backgroundColor: accent }]}>
@@ -682,6 +621,8 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
                 <AnimatedSmileyPreview
                   accent={accent}
                   mood={previewMood}
+                  companionId={companionId}
+                  state={isTimerRunning ? 'focus' : 'idle'}
                   onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
                 />
               ) : null}
@@ -724,20 +665,47 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
 
             {config.showTasks ? (
               <View style={{ flex: 1, gap: 5 }}>
-                {sampleFeed.length === 0 ? (
-                  <TouchableOpacity
-                    onPress={() => setHiddenDemoIds({})}
+                {previewEmptyMode || sampleFeed.length === 0 ? (
+                  <View
                     style={{
-                      backgroundColor: previewPalette.recessedBg,
-                      borderRadius: 10,
-                      padding: 8,
-                      alignItems: 'center',
+                      backgroundColor: previewPalette.cardBg,
+                      borderRadius: 12,
+                      paddingHorizontal: 9,
+                      paddingVertical: 8,
+                      borderWidth: 1,
+                      borderColor: previewPalette.border,
                     }}
                   >
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: previewPalette.textMuted }}>
-                      All clear · tap to reset demo tasks
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: previewPalette.textMain }}>
+                      Fresh day — ready to shine!
                     </Text>
-                  </TouchableOpacity>
+                    <Text style={{ fontSize: 9, color: previewPalette.textMuted, marginTop: 1, marginBottom: 6 }}>
+                      Plan your Top 3 or start a sprint
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <View style={{ backgroundColor: accent, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF' }}>+ Add Task</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setHiddenDemoIds({});
+                          setPreviewEmptyMode(false);
+                        }}
+                        style={{
+                          backgroundColor: previewPalette.recessedBg,
+                          borderRadius: 999,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderWidth: 1,
+                          borderColor: previewPalette.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: previewPalette.textMain }}>
+                          ▶ Start 25m
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
                 ) : (
                   sampleFeed.slice(0, 2).map((item) => (
                     <View
@@ -810,6 +778,8 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
                   <AnimatedSmileyPreview
                     accent={accent}
                     mood={previewMood}
+                    companionId={companionId}
+                    state={isTimerRunning ? 'focus' : 'idle'}
                     onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
                   />
                 </View>
@@ -953,6 +923,65 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
 
         {studioTab === 'theme' && !widgetConfigMode ? (
           <View style={{ gap: 12 }}>
+            {/* 0. Action-Reactive Animated Companion Picker (Vector SVG, Zero Images) */}
+            <NeuCard theme={theme} radius={20} padding={14}>
+              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
+                Interactive Action Companion (Live Vector)
+              </Text>
+              <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
+                Moves & reacts live to your focus timer, completed tasks, hydration & breaks — inside Home & Widgets.
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {COMPANION_OPTIONS.map((comp) => {
+                  const sel = companionId === comp.key;
+                  return (
+                    <TouchableOpacity
+                      key={comp.key}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        applyAppearanceSettings({
+                          companion_id: comp.key,
+                          color_theme: comp.defaultTheme,
+                        });
+                        showToast(`${comp.name} activated + matched theme!`);
+                      }}
+                      style={{
+                        width: '23%',
+                        minWidth: 72,
+                        flexGrow: 1,
+                        alignItems: 'center',
+                        paddingVertical: 8,
+                        paddingHorizontal: 4,
+                        borderRadius: 15,
+                        backgroundColor: sel ? theme.accentSoft : theme.trackBg,
+                        borderWidth: sel ? 1.8 : 1,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      }}
+                    >
+                      <CompanionMascot
+                        companionId={comp.key}
+                        state={sel ? 'focus' : 'idle'}
+                        accent={theme.accent}
+                        size={44}
+                        showPulseRing={sel}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: '800',
+                          color: sel ? theme.accent : theme.text,
+                          marginTop: 3,
+                        }}
+                      >
+                        {comp.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </NeuCard>
+
             {/* 1. Base Surface (Auto / Pearl White / Obsidian Dark / AMOLED Pitch Black) */}
             <NeuCard theme={theme} radius={20} padding={14}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>1. Base Surface & OLED Battery</Text>
@@ -986,35 +1015,47 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
               </View>
             </NeuCard>
 
-            {/* 2. Accent Palette + 60fps Color Wheel */}
+            {/* 2. Theme Collections (14 Palettes across 3 Curated Collections) + 60fps Color Wheel */}
             <NeuCard theme={theme} radius={20} padding={14}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>2. Accent Palette & Color Wheel</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                {COLOR_THEMES.map((ct) => {
-                  const sw = effectiveBaseMode === 'light' ? ct.light : ct.dark;
-                  const sel = settings.color_theme === ct.key;
-                  return (
-                    <TouchableOpacity
-                      key={ct.key}
-                      onPress={() => applyAppearanceSettings({ color_theme: ct.key })}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 6,
-                        paddingHorizontal: 11,
-                        paddingVertical: 7,
-                        borderRadius: 999,
-                        backgroundColor: sel ? hexToRgba(sw, 0.22) : theme.trackBg,
-                        borderWidth: 1.5,
-                        borderColor: sel ? sw : theme.accentBorderRecessed,
-                      }}
-                    >
-                      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: sw }} />
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>{ct.name}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
+                2. Theme Collections (14 Palettes) & Wheel
+              </Text>
+              {THEME_COLLECTIONS.map((colName) => {
+                const items = COLOR_THEMES.filter((c) => c.collection === colName);
+                return (
+                  <View key={colName} style={{ marginBottom: 10 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent, letterSpacing: 0.7, marginBottom: 6 }}>
+                      {colName.toUpperCase()} COLLECTION
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                      {items.map((ct) => {
+                        const sw = effectiveBaseMode === 'light' ? ct.light : ct.dark;
+                        const sel = settings.color_theme === ct.key;
+                        return (
+                          <TouchableOpacity
+                            key={ct.key}
+                            onPress={() => applyAppearanceSettings({ color_theme: ct.key })}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              paddingHorizontal: 10,
+                              paddingVertical: 6.5,
+                              borderRadius: 999,
+                              backgroundColor: sel ? hexToRgba(sw, 0.22) : theme.trackBg,
+                              borderWidth: 1.5,
+                              borderColor: sel ? sw : theme.accentBorderRecessed,
+                            }}
+                          >
+                            <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: sw }} />
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: theme.text }}>{ct.name}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })}
 
               <ColorWheelPicker
                 size={152}
@@ -1186,10 +1227,30 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             </View>
           )}
 
-          <Text style={{ fontSize: 10, fontWeight: '700', color: theme.isDark ? '#94A3B8' : '#334155', marginTop: 8 }}>
-            Tap ✓ for Hearts ❤️ or ✕ for Sad Tears 😢
-            {activeRoutines.length > 0 ? ` · ${activeRoutines.length} daily routine(s)` : ''}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <TouchableOpacity
+              onPress={() => setPreviewEmptyMode((v) => !v)}
+              style={{
+                backgroundColor: previewEmptyMode ? accent : 'rgba(255,255,255,0.22)',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: '800',
+                  color: previewEmptyMode ? '#FFFFFF' : theme.isDark ? '#E2E8F0' : '#0F172A',
+                }}
+              >
+                {previewEmptyMode ? 'Showing Empty State' : 'Preview Empty State'}
+              </Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 9.5, fontWeight: '700', color: theme.isDark ? '#94A3B8' : '#334155' }}>
+              Tap ✓ ❤️ or ✕ 😢
+            </Text>
+          </View>
         </View>
 
         {/* Pin & Refresh Home-Screen Widgets */}
@@ -1242,33 +1303,68 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           ) : null}
         </NeuCard>
 
-        {/* 5 Premium Surface Textures + Custom Photo Background */}
+        {/* 12 Premium Mix-and-Match Widget Designs (Default: Notebook Ivory) */}
         <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 12 }}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Premium One UI / iOS Widget Designs</Text>
-          <View style={[styles.chipGrid, { marginBottom: 12 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 4 }]}>
+            12 Premium Widget Designs (Tap to Pair & Customize)
+          </Text>
+          <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
+            Starts with Notebook Ivory by default. Tap any card to preview + pair its companion — then customize freely below!
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             {WIDGET_SURFACE_STYLES.map((st) => {
               const sel = surfaceStyle === st.id;
+              const miniPal = resolveModularWidgetPalette({
+                surfaceStyle: st.id === 'custom_photo' ? 'frosted_obsidian' : st.id,
+                isDark: theme.isDark,
+                opacity: 0.96,
+                accentColor: st.accent || accent,
+              });
               return (
                 <TouchableOpacity
                   key={st.id}
+                  activeOpacity={0.85}
                   onPress={() => {
                     if (st.id === 'custom_photo' && !bgPhotoUri) {
                       handlePickCustomPhoto();
                       return;
                     }
                     setSurfaceStyle(st.id);
+                    if (st.companion) {
+                      saveSettingValue('companion_id', st.companion);
+                    }
+                    if (st.accent && st.id !== 'custom_photo') {
+                      setConfig((p) => ({ ...p, customAccent: st.accent }));
+                    }
+                    showToast(`${st.label} preview active`);
                   }}
-                  style={[
-                    styles.shapeChip,
-                    {
-                      backgroundColor: sel ? theme.accent : theme.trackBg,
-                      borderColor: sel ? theme.accent : theme.accentBorderRecessed,
-                    },
-                  ]}
+                  style={{
+                    width: '48%',
+                    flexGrow: 1,
+                    borderRadius: 15,
+                    padding: 9,
+                    backgroundColor: miniPal.bg,
+                    borderWidth: sel ? 2.2 : 1,
+                    borderColor: sel ? accent : miniPal.border,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
-                    {st.label}
-                  </Text>
+                  <CompanionMascot
+                    companionId={st.companion || companionId}
+                    accent={st.accent || accent}
+                    state={sel ? 'focus' : 'idle'}
+                    size={30}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '800', color: miniPal.textMain }}>
+                      {st.label}
+                    </Text>
+                    <Text style={{ fontSize: 9, fontWeight: '700', color: st.accent || miniPal.textMuted }}>
+                      {st.badge || 'Theme'}{sel ? ' · Active' : ''}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}

@@ -47,7 +47,13 @@
 - [x] **StickyNotesScreen** registers `sticky_board_header` tour target + provides 1-tap paper note starter templates (`Top 3 Focus`, `Formula Sheet`, `Call List`, `Exam Checklist`).
 - [x] **FocusDashboardWidget** turns empty task states into interactive 1-tap action rows (`+ Add Task`, `Start 25m Sprint`) wired cleanly to deep links / timer actions.
 
+### Phase G — Action-Reactive Vector Companions & 14 Theme Collections
+- [x] Pure vector SVG engine (`src/services/companionSvgFactory.js`) + 60fps native-driver `Animated` actor (`src/components/CompanionMascot.js`) with zero raster image bloat.
+- [x] 8 interactive companions reacting live to `focus`, `celebrate`/`heart`, `sad`, `break`, and `idle` actions: *Study Buddy*, *Royal Peacock*, *Sunny Smiley*, *Wisdom Saraswati*, *Calm Krishna*, *Courage Murugan*, *Night Owl*, and *Zen Lotus*.
+- [x] Expanded `src/theme/tokens.js` to **14 Theme Palettes across 3 collections** (`Signature`, `Heritage`, `Nature & Focus`) + auto-paired companion themes.
+- [x] Wired live inside `HomeScreen.js` (timer/header + long-press Live Theme Bar), `WidgetStudioScreen.js`, `FocusToolsModal.js`, and Android Home-Screen Widgets (`widgetBlocksService.js`, `widgetBridge.js`, `widgetTaskHandler.js`, `FocusDashboardWidget.js`).
+
 ### Phase F — QA Verification Gate
 - [x] Zero stale imports of removed modules (`HomeCustomizerModal`, `voiceCaptureService`, legacy tokens).
 - [x] `npx expo-doctor` — **20/20 checks passed**.
-- [x] `npx expo export --platform android --clear` — **0 errors**.
+- [x] `npx expo export --platform android --clear` — **0 errors** (1,291 modules, 4.1 MB Hermes bundle).

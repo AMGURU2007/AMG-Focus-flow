@@ -438,7 +438,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const snap = snapshot || {};
   const templateId = snap.templateId || 'classic';
   const widgetShape = snap.widgetShape || 'card_4x3';
-  const surfaceStyle = snap.surfaceStyle || 'frosted';
+  const surfaceStyle = snap.surfaceStyle || 'minimal_ivory';
   const cfg = snap.widgetConfig || {};
 
   const showTimer = cfg.showTimer !== false;
@@ -488,11 +488,85 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
     : smileyState.mood || 'happy';
 
   const smileySvg = buildSmileyCompanionSvg({
+    companionId: snap.companionId || 'study_book',
     mood: smileyMood,
+    state: isRunning ? 'focus' : 'idle',
     accent,
     eyeDir: isRunning ? 'up' : smileyState.eyeDir || 'right',
     size: 46,
   });
+
+  const renderAttractiveEmptyBox = (compact = false) => (
+    <FlexWidget
+      style={{
+        width: 'match_parent',
+        backgroundColor: palette.cardBg,
+        borderRadius: compact ? 11 : 14,
+        paddingVertical: compact ? 6 : 9,
+        paddingHorizontal: compact ? 7 : 10,
+        borderWidth: 1,
+        borderColor: palette.border,
+        flexDirection: 'column',
+        justifyContent: 'center',
+      }}
+    >
+      <TextWidget
+        text="Fresh day — ready to shine!"
+        maxLines={1}
+        style={{
+          fontSize: compact ? 9.5 : 10.5,
+          fontWeight: 'bold',
+          color: palette.textMain,
+          marginBottom: 2,
+        }}
+      />
+      <TextWidget
+        text="Plan your Top 3 or start a focus sprint"
+        maxLines={1}
+        style={{
+          fontSize: compact ? 8 : 9,
+          color: palette.textMuted,
+          marginBottom: compact ? 4 : 6,
+        }}
+      />
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
+          style={{
+            backgroundColor: accent,
+            borderRadius: 999,
+            paddingHorizontal: compact ? 8 : 10,
+            paddingVertical: compact ? 3 : 4,
+            marginRight: 6,
+          }}
+        >
+          <TextWidget
+            text="+ Add Task"
+            maxLines={1}
+            style={{ fontSize: compact ? 8.5 : 9, fontWeight: 'bold', color: '#FFFFFF' }}
+          />
+        </FlexWidget>
+        <FlexWidget
+          clickAction="TOGGLE_TIMER"
+          style={{
+            backgroundColor: palette.recessedBg,
+            borderRadius: 999,
+            paddingHorizontal: compact ? 8 : 10,
+            paddingVertical: compact ? 3 : 4,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <TextWidget
+            text={isRunning ? '❚❚ Active' : '▶ Start 25m'}
+            maxLines={1}
+            style={{ fontSize: compact ? 8.5 : 9, fontWeight: 'bold', color: palette.textMain }}
+          />
+        </FlexWidget>
+      </FlexWidget>
+    </FlexWidget>
+  );
 
   const activeGraphInfo = snap.growthData || {
     mode: 'focus',
@@ -656,20 +730,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
             <FlexWidget style={{ flex: 1, width: 'match_parent', justifyContent: 'center' }}>
               {medTasks.length === 0 ? (
-                <FlexWidget
-                  clickAction="OPEN_URI"
-                  clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
-                  style={{
-                    backgroundColor: palette.recessedBg,
-                    borderRadius: 9,
-                    paddingVertical: 6,
-                    paddingHorizontal: 8,
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                  }}
-                >
-                  <TextWidget text="+ Start focus task or routine" maxLines={1} style={{ fontSize: 9.5, fontWeight: 'bold', color: accent }} />
-                </FlexWidget>
+                renderAttractiveEmptyBox(true)
               ) : (
                 medTasks.map((t, idx) => (
                   <ActionableFeedRow
@@ -774,21 +835,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
         <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'column', justifyContent: 'center' }}>
           {listTasks.length === 0 ? (
-            <FlexWidget
-              clickAction="OPEN_URI"
-              clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
-              style={{
-                width: 'match_parent',
-                backgroundColor: palette.recessedBg,
-                borderRadius: 12,
-                paddingVertical: 14,
-                alignItems: 'center',
-                borderWidth: 1,
-                borderColor: palette.border,
-              }}
-            >
-              <TextWidget text="All clear — tap here to add next focus block" style={{ fontSize: 10.5, fontWeight: 'bold', color: accent }} />
-            </FlexWidget>
+            renderAttractiveEmptyBox(false)
           ) : (
             listTasks.map((t, idx) => (
               <ActionableFeedRow
@@ -1122,22 +1169,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         {showTasks ? (
           <FlexWidget style={{ flex: 1, flexDirection: 'column', justifyContent: 'center' }}>
             {classicTasks.length === 0 ? (
-              <FlexWidget
-                clickAction="OPEN_URI"
-                clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
-                style={{
-                  width: 'match_parent',
-                  backgroundColor: palette.recessedBg,
-                  borderRadius: 12,
-                  paddingVertical: 9,
-                  paddingHorizontal: 8,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                }}
-              >
-                <TextWidget text="+ Tap to launch focus task" maxLines={1} style={{ fontSize: 9.5, fontWeight: 'bold', color: accent }} />
-              </FlexWidget>
+              renderAttractiveEmptyBox(true)
             ) : (
               classicTasks.map((task, idx) => (
                 <ActionableFeedRow

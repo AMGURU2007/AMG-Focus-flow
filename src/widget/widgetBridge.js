@@ -103,15 +103,18 @@ export const STICKY_SIZE_PRESETS = [
 ];
 
 export const WIDGET_SURFACE_STYLES = [
-  { id: 'frosted', label: 'Frosted Glass' },
-  { id: 'frosted_obsidian', label: 'Frosted Obsidian' },
-  { id: 'minimal_ivory', label: 'Minimal Ivory' },
-  { id: 'glass_aura', label: 'Glassmorphism Aura' },
-  { id: 'exam_focus', label: 'Exam Focus Card' },
-  { id: 'pastel_calm', label: 'Pastel Calm' },
-  { id: 'matte_slate', label: 'Matte Slate' },
-  { id: 'paper_grain', label: 'Soft Paper Grain' },
-  { id: 'custom_photo', label: 'Custom Photo' },
+  { id: 'minimal_ivory', label: 'Notebook Ivory', companion: 'study_book', accent: '#FF5A36', badge: 'Default' },
+  { id: 'peacock_royal', label: 'Peacock Royal', companion: 'peacock', accent: '#2DD4BF', badge: 'Signature' },
+  { id: 'saraswati_gold', label: 'Saraswati Gold', companion: 'saraswati', accent: '#D97706', badge: 'Heritage' },
+  { id: 'vrindavan_flute', label: 'Vrindavan Flute', companion: 'krishna', accent: '#60A5FA', badge: 'Heritage' },
+  { id: 'vel_saffron', label: 'Vel Saffron', companion: 'murugan', accent: '#FB923C', badge: 'Heritage' },
+  { id: 'frosted_obsidian', label: 'Frosted Obsidian', companion: 'focus_owl', accent: '#818CF8', badge: 'Dark' },
+  { id: 'aurora_violet', label: 'Aurora Violet', companion: 'focus_owl', accent: '#A78BFA', badge: 'New' },
+  { id: 'sakura_silk', label: 'Sakura Silk', companion: 'zen_lotus', accent: '#EC4899', badge: 'New' },
+  { id: 'exam_focus', label: 'Exam Focus', companion: 'study_book', accent: '#10B981', badge: 'Study' },
+  { id: 'glass_aura', label: 'Glass Aura', companion: 'smiley', accent: '#38BDF8', badge: 'Glass' },
+  { id: 'pastel_calm', label: 'Pastel Calm', companion: 'zen_lotus', accent: '#34D399', badge: 'Calm' },
+  { id: 'custom_photo', label: 'Custom Photo', companion: 'smiley', accent: '#FF5A36', badge: 'Photo' },
 ];
 
 export const DEFAULT_WIDGET_CONFIG = {
@@ -155,13 +158,19 @@ export function pickPinnedStickyNote(notes = []) {
   return sorted[0] || null;
 }
 
-function normalizeSurfaceId(surfaceStyle = 'frosted', isDark = false) {
-  const raw = String(surfaceStyle || 'frosted').toLowerCase();
+function normalizeSurfaceId(surfaceStyle = 'minimal_ivory', isDark = false) {
+  const raw = String(surfaceStyle || 'minimal_ivory').toLowerCase();
   if (
     [
+      'minimal_ivory',
+      'peacock_royal',
+      'saraswati_gold',
+      'vrindavan_flute',
+      'vel_saffron',
+      'aurora_violet',
+      'sakura_silk',
       'frosted',
       'frosted_obsidian',
-      'minimal_ivory',
       'glass_aura',
       'exam_focus',
       'pastel_calm',
@@ -173,10 +182,10 @@ function normalizeSurfaceId(surfaceStyle = 'frosted', isDark = false) {
   ) {
     return raw;
   }
-  if (raw === 'dark') return 'matte_slate';
-  if (raw === 'light') return 'paper_grain';
-  if (raw === 'neumorphic' || raw === 'minimal') return isDark ? 'matte_slate' : 'paper_grain';
-  return 'frosted';
+  if (raw === 'dark') return 'frosted_obsidian';
+  if (raw === 'light') return 'minimal_ivory';
+  if (raw === 'neumorphic' || raw === 'minimal') return isDark ? 'frosted_obsidian' : 'minimal_ivory';
+  return 'minimal_ivory';
 }
 
 export function buildWidgetSnapshot({
@@ -193,12 +202,13 @@ export function buildWidgetSnapshot({
   accentColor = '#FF5A36',
   templateId = 'classic',
   widgetShape = 'card_4x3',
-  surfaceStyle = 'frosted',
+  surfaceStyle = 'minimal_ivory',
   widgetConfig = DEFAULT_WIDGET_CONFIG,
   streakDays = 0,
   pinnedStickyNote = null,
   growthData = null,
   smileyState = null,
+  companionId = 'study_book',
   smileyMood = 'happy',
   primaryExam = null,
   bgPhotoUri = '',
@@ -239,6 +249,7 @@ export function buildWidgetSnapshot({
     monthlyTargetHours: monthlyProgress?.targetHours || 80,
     monthlyRatio: monthlyProgress?.ratio || 0,
     streakDays: Math.max(0, Number(streakDays) || 0),
+    companionId: String(companionId || 'study_book'),
     smileyMood: resolvedMood,
     topTasks: sourceItems.slice(0, 4).map((item) => ({
       id: String(item.id),
@@ -466,12 +477,13 @@ export async function refreshAllPinnedWidgetsFromDb() {
         accentColor: theme.accent,
         templateId: settings.widget_template_id || 'classic',
         widgetShape: settings.widget_shape || 'card_4x3',
-        surfaceStyle: settings.widget_surface_style || 'frosted',
+        surfaceStyle: settings.widget_surface_style || 'minimal_ivory',
         widgetConfig,
         streakDays: analytics.streakDays || 0,
         pinnedStickyNote: pickPinnedStickyNote(stickyNotes),
         growthData,
         smileyState,
+        companionId: settings.companion_id || 'study_book',
         smileyMood: settings.smiley_mood || smileyState?.mood || 'happy',
         primaryExam: exams[0] || null,
         bgPhotoUri: settings.widget_bg_photo_uri || '',

@@ -37,8 +37,10 @@ export function adjustHex(hex, amount = 0) {
 }
 
 export const COLOR_THEMES = [
+  // Signature Collection
   {
     key: 'coral',
+    collection: 'Signature',
     name: 'Coral Pulse',
     subtitle: 'Warm coral & soft peach',
     light: '#FF5A36',
@@ -48,6 +50,7 @@ export const COLOR_THEMES = [
   },
   {
     key: 'sky',
+    collection: 'Signature',
     name: 'Sky Mist Blue',
     subtitle: 'Airy sky & soft ice blue',
     light: '#38BDF8',
@@ -57,6 +60,7 @@ export const COLOR_THEMES = [
   },
   {
     key: 'sage',
+    collection: 'Signature',
     name: 'Sage Mint',
     subtitle: 'Fresh sage & pastel mint',
     light: '#34D399',
@@ -66,6 +70,7 @@ export const COLOR_THEMES = [
   },
   {
     key: 'lavender',
+    collection: 'Signature',
     name: 'Lavender Silk',
     subtitle: 'Soft violet & airy lilac',
     light: '#A78BFA',
@@ -75,6 +80,7 @@ export const COLOR_THEMES = [
   },
   {
     key: 'rose',
+    collection: 'Signature',
     name: 'Champagne Rose',
     subtitle: 'Warm rose & soft blush',
     light: '#FB7185',
@@ -84,6 +90,7 @@ export const COLOR_THEMES = [
   },
   {
     key: 'gold',
+    collection: 'Signature',
     name: 'Warm Sand Gold',
     subtitle: 'Amber glow & soft champagne',
     light: '#FBBF24',
@@ -91,6 +98,101 @@ export const COLOR_THEMES = [
     lightStops: ['#FDE68A', '#FBBF24', '#D97706'],
     darkStops: ['#FEF3C7', '#FDE68A', '#FBBF24'],
   },
+  // Heritage & Divine Collection (pairs with Saraswati, Krishna, Murugan & Peacock!)
+  {
+    key: 'peacock',
+    collection: 'Heritage',
+    name: 'Peacock Royal',
+    subtitle: 'Teal plume, sapphire & gold',
+    light: '#0D9488',
+    dark: '#2DD4BF',
+    lightStops: ['#2DD4BF', '#0D9488', '#1E3A8A'],
+    darkStops: ['#5EEAD4', '#2DD4BF', '#38BDF8'],
+  },
+  {
+    key: 'saraswati',
+    collection: 'Heritage',
+    name: 'Ivory Lotus Gold',
+    subtitle: 'Sacred wisdom gold & pearl',
+    light: '#D97706',
+    dark: '#FCD34D',
+    lightStops: ['#FDE68A', '#D97706', '#B45309'],
+    darkStops: ['#FEF3C7', '#FCD34D', '#F59E0B'],
+  },
+  {
+    key: 'vrindavan',
+    collection: 'Heritage',
+    name: 'Vrindavan Flute',
+    subtitle: 'Calm krishna blue & butter gold',
+    light: '#2563EB',
+    dark: '#60A5FA',
+    lightStops: ['#60A5FA', '#2563EB', '#1D4ED8'],
+    darkStops: ['#93C5FD', '#60A5FA', '#3B82F6'],
+  },
+  {
+    key: 'vel',
+    collection: 'Heritage',
+    name: 'Vel Saffron',
+    subtitle: 'Courageous saffron & temple gold',
+    light: '#EA580C',
+    dark: '#FB923C',
+    lightStops: ['#FDBA74', '#EA580C', '#C2410C'],
+    darkStops: ['#FED7AA', '#FB923C', '#EA580C'],
+  },
+  // Nature & Deep Focus Collection
+  {
+    key: 'aurora',
+    collection: 'Nature & Focus',
+    name: 'Midnight Aurora',
+    subtitle: 'Deep indigo & cosmic violet',
+    light: '#6366F1',
+    dark: '#818CF8',
+    lightStops: ['#A5B4FC', '#6366F1', '#4338CA'],
+    darkStops: ['#C7D2FE', '#818CF8', '#6366F1'],
+  },
+  {
+    key: 'sakura',
+    collection: 'Nature & Focus',
+    name: 'Sakura Blossom',
+    subtitle: 'Spring petal pink & warmth',
+    light: '#EC4899',
+    dark: '#F472B6',
+    lightStops: ['#F9A8D4', '#EC4899', '#BE185D'],
+    darkStops: ['#FBCFE8', '#F472B6', '#EC4899'],
+  },
+  {
+    key: 'matcha',
+    collection: 'Nature & Focus',
+    name: 'Matcha Forest',
+    subtitle: 'Grounded leaf green & zen',
+    light: '#16A34A',
+    dark: '#4ADE80',
+    lightStops: ['#86EFAC', '#16A34A', '#15803D'],
+    darkStops: ['#BBF7D0', '#4ADE80', '#22C55E'],
+  },
+  {
+    key: 'nordic',
+    collection: 'Nature & Focus',
+    name: 'Nordic Frost',
+    subtitle: 'Crisp glacier cyan & steel',
+    light: '#0284C7',
+    dark: '#38BDF8',
+    lightStops: ['#7DD3FC', '#0284C7', '#0369A1'],
+    darkStops: ['#BAE6FD', '#38BDF8', '#0EA5E9'],
+  },
+];
+
+export const THEME_COLLECTIONS = ['Signature', 'Heritage', 'Nature & Focus'];
+
+export const COMPANION_OPTIONS = [
+  { key: 'study_book', name: 'Study Buddy', tag: 'Study', defaultTheme: 'sky', subtitle: 'Animated notebook writing with pencil' },
+  { key: 'peacock', name: 'Royal Peacock', tag: 'Focus', defaultTheme: 'peacock', subtitle: 'Shimmering fanned plume reacts to streaks' },
+  { key: 'smiley', name: 'Sunny Smiley', tag: 'Classic', defaultTheme: 'gold', subtitle: 'Expressive 3D-style sphere with mood shifts' },
+  { key: 'saraswati', name: 'Wisdom Saraswati', tag: 'Heritage', defaultTheme: 'saraswati', subtitle: 'Glowing golden halo, veena & lotus aura' },
+  { key: 'krishna', name: 'Calm Krishna', tag: 'Heritage', defaultTheme: 'vrindavan', subtitle: 'Peacock feather sway & flute serenity' },
+  { key: 'murugan', name: 'Courage Murugan', tag: 'Heritage', defaultTheme: 'vel', subtitle: 'Shining golden vel & protective aura' },
+  { key: 'focus_owl', name: 'Night Owl', tag: 'Bonus', defaultTheme: 'aurora', subtitle: 'Sharp-eyed scholar for late-night study' },
+  { key: 'zen_lotus', name: 'Zen Lotus', tag: 'Bonus', defaultTheme: 'sakura', subtitle: 'Blooming breathing petals for Yoga & calm' },
 ];
 
 const THEME_KEY_ALIASES = {

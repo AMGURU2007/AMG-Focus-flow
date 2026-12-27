@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, G } from 'react-native-svg';
 
+import CompanionMascot from './CompanionMascot';
 import NeuButton from './NeuButton';
 import NeuCard from './NeuCard';
 import NeuRecessed from './NeuRecessed';
@@ -73,6 +74,7 @@ export default function FocusToolsModal({ visible, initialTab = 'pomodoro', onCl
     waterGlasses,
     waterGoalGlasses,
     addWaterGlass,
+    companionId,
   } = useApp();
 
   const [tab, setTab] = useState(initialTab);
@@ -423,17 +425,24 @@ export default function FocusToolsModal({ visible, initialTab = 'pomodoro', onCl
                       </G>
                     </Svg>
                     <View style={{ position: 'absolute', alignItems: 'center' }}>
+                      <CompanionMascot
+                        companionId={companionId}
+                        state={isBreakPhase ? 'break' : sprintRunning ? 'focus' : 'idle'}
+                        accent={isBreakPhase ? '#10B981' : theme.accent}
+                        size={40}
+                      />
                       <Text
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 9.5,
                           fontWeight: '800',
                           color: isBreakPhase ? '#10B981' : theme.accent,
                           textTransform: 'uppercase',
+                          marginTop: 1,
                         }}
                       >
-                        {isBreakPhase ? 'Recovery Break' : 'Deep Study'}
+                        {isBreakPhase ? 'Break' : 'Focus'}
                       </Text>
-                      <Text style={{ fontSize: 32, fontWeight: '800', color: theme.text, marginTop: 2 }}>
+                      <Text style={{ fontSize: 24, fontWeight: '800', color: theme.text }}>
                         {formatMMSS(secondsLeft)}
                       </Text>
                     </View>

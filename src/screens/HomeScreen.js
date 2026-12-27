@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppLogoIcon from '../components/AppLogoIcon';
 import AppTimersModal from '../components/AppTimersModal';
 import ColorWheelPicker from '../components/ColorWheelPicker';
+import CompanionMascot from '../components/CompanionMascot';
 import FocusToolsModal from '../components/FocusToolsModal';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
@@ -48,6 +49,7 @@ import {
   BASE_SURFACE_MODES,
   COCKPIT_MODES,
   COLOR_THEMES,
+  COMPANION_OPTIONS,
   hexToRgba,
   normalizeColorThemeKey,
 } from '../theme/tokens';
@@ -71,6 +73,7 @@ export default function HomeScreen({ navigation }) {
     themeModeSetting,
     effectiveBaseMode,
     cockpitMode,
+    companionId,
     settings,
     tracks,
     trackMap,
@@ -159,6 +162,7 @@ export default function HomeScreen({ navigation }) {
       color_theme: settings.color_theme || 'coral',
       custom_accent_hex: settings.custom_accent_hex || '#FF5A36',
       cockpit_mode: settings.cockpit_mode || 'internship',
+      companion_id: settings.companion_id || 'study_book',
     };
     setShowInlineWheel(false);
     setLiveThemeOpen(true);
@@ -457,7 +461,15 @@ export default function HomeScreen({ navigation }) {
                     {getDynamicGreeting(nowClock)}
                   </Text>
                   <View style={styles.nameStreakRow}>
-                    <AppLogoIcon size={30} theme={theme} />
+                    <CompanionMascot
+                      companionId={companionId}
+                      mood={settings.smiley_mood || 'happy'}
+                      state={activeTimer ? 'focus' : 'idle'}
+                      accent={theme.accent}
+                      size={40}
+                      showPulseRing={Boolean(activeTimer)}
+                      onPress={openLiveThemeBar}
+                    />
                     <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
                       {settings.user_name || 'Friend'}
                     </Text>
@@ -1441,35 +1453,37 @@ export default function HomeScreen({ navigation }) {
               })}
             </View>
 
-            {/* Row 2: 6 Accent Swatches + 60fps Color Wheel Toggle */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                {COLOR_THEMES.map((ct) => {
-                  const sw = effectiveBaseMode === 'light' ? ct.light : ct.dark;
-                  const sel = settings.color_theme === ct.key;
-                  return (
-                    <TouchableOpacity
-                      key={ct.key}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        applyAppearanceSettings({ color_theme: ct.key });
-                      }}
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 13,
-                        backgroundColor: sw,
-                        borderWidth: sel ? 2.5 : 1,
-                        borderColor: sel ? theme.text : 'rgba(128,128,128,0.25)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {sel ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+            {/* Row 2: Scrollable 14 Theme Collection Swatches + 60fps Color Wheel Toggle */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
+                  {COLOR_THEMES.map((ct) => {
+                    const sw = effectiveBaseMode === 'light' ? ct.light : ct.dark;
+                    const sel = settings.color_theme === ct.key;
+                    return (
+                      <TouchableOpacity
+                        key={ct.key}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          applyAppearanceSettings({ color_theme: ct.key });
+                        }}
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 13,
+                          backgroundColor: sw,
+                          borderWidth: sel ? 2.5 : 1,
+                          borderColor: sel ? theme.text : 'rgba(128,128,128,0.25)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {sel ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
 
               <TouchableOpacity
                 onPress={() => setShowInlineWheel((v) => !v)}
@@ -1497,6 +1511,43 @@ export default function HomeScreen({ navigation }) {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {/* Row 2b: Live Action Companion Quick-Switcher */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 2 }}>
+                {COMPANION_OPTIONS.map((comp) => {
+                  const sel = companionId === comp.key;
+                  return (
+                    <TouchableOpacity
+                      key={comp.key}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        applyAppearanceSettings({
+                          companion_id: comp.key,
+                          color_theme: comp.defaultTheme,
+                        });
+                      }}
+                      style={{
+                        alignItems: 'center',
+                        paddingHorizontal: 6,
+                        paddingVertical: 4,
+                        borderRadius: 12,
+                        backgroundColor: sel ? theme.accentSoft : theme.trackBg,
+                        borderWidth: 1,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      }}
+                    >
+                      <CompanionMascot
+                        companionId={comp.key}
+                        state={sel ? 'focus' : 'idle'}
+                        accent={theme.accent}
+                        size={30}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
 
             {showInlineWheel ? (
               <View style={{ alignItems: 'center', paddingVertical: 2 }}>
