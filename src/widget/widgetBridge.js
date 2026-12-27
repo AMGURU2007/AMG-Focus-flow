@@ -117,6 +117,27 @@ export const WIDGET_SURFACE_STYLES = [
   { id: 'custom_photo', label: 'Custom Photo', companion: 'smiley', accent: '#FF5A36', badge: 'Photo' },
 ];
 
+export const WIDGET_COLOR_PATTERNS = [
+  { id: 'solid', label: 'Clean', tint: 'rgba(255,255,255,0)', band: 'rgba(255,255,255,0)', swatch: '#E2E8F0' },
+  { id: 'coral_sunset', label: 'Sunset', tint: 'rgba(255,90,54,0.16)', band: 'rgba(245,158,11,0.18)', swatch: '#FF5A36' },
+  { id: 'peacock_aurora', label: 'Peacock', tint: 'rgba(13,148,136,0.22)', band: 'rgba(37,99,235,0.2)', swatch: '#0D9488' },
+  { id: 'emerald_mist', label: 'Forest', tint: 'rgba(16,185,129,0.2)', band: 'rgba(52,211,153,0.14)', swatch: '#10B981' },
+  { id: 'royal_gold', label: 'Gold', tint: 'rgba(217,119,6,0.18)', band: 'rgba(251,191,36,0.18)', swatch: '#D97706' },
+  { id: 'sakura_glow', label: 'Sakura', tint: 'rgba(236,72,153,0.18)', band: 'rgba(249,168,212,0.2)', swatch: '#EC4899' },
+  { id: 'ocean_glass', label: 'Ocean', tint: 'rgba(14,165,233,0.2)', band: 'rgba(56,189,248,0.15)', swatch: '#0EA5E9' },
+  { id: 'midnight_indigo', label: 'Indigo', tint: 'rgba(99,102,241,0.22)', band: 'rgba(167,139,250,0.2)', swatch: '#6366F1' },
+];
+
+export const WIDGET_CUSTOM_SIZES = [
+  { id: 'mini', label: 'Mini', widthPct: 72, heightDp: 90, previewSize: '2x1' },
+  { id: 'compact', label: 'Compact', widthPct: 92, heightDp: 145, previewSize: '4x2' },
+  { id: 'standard', label: 'Standard', widthPct: 100, heightDp: 200, previewSize: '4x3' },
+  { id: 'tall', label: 'Tall', widthPct: 100, heightDp: 250, previewSize: '4x3' },
+  { id: 'max', label: 'Max', widthPct: 100, heightDp: 295, previewSize: '4x3' },
+];
+
+export const DEFAULT_WIDGET_BLOCK_ORDER = ['header', 'main', 'footer', 'ticker'];
+
 export const DEFAULT_WIDGET_CONFIG = {
   showTimer: true,
   showRing: true,
@@ -128,6 +149,12 @@ export const DEFAULT_WIDGET_CONFIG = {
   showStreak: true,
   showAddBtn: true,
   showStickyBtn: true,
+  showTicker: true,
+  tickerText: 'Focus deeply today • Small wins build mastery • Keep your streak glowing',
+  colorPattern: 'solid',
+  customWidthPct: 100,
+  customHeightDp: 200,
+  blockOrder: DEFAULT_WIDGET_BLOCK_ORDER,
   opacity: 0.86,
   cornerRadius: 26,
   customAccent: '',

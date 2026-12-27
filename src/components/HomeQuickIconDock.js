@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
   PanResponder,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -82,7 +81,7 @@ function DraggableDockTile({
       PanResponder.create({
         onStartShouldSetPanResponder: () => editMode,
         onMoveShouldSetPanResponder: (_, gs) =>
-          editMode && Math.abs(gs.dx) > 6 && Math.abs(gs.dx) > Math.abs(gs.dy),
+          editMode && (Math.abs(gs.dx) > 8 || Math.abs(gs.dy) > 8),
         onPanResponderGrant: () => {
           setDragging(true);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -103,6 +102,12 @@ function DraggableDockTile({
           } else if (gs.dx <= -34 && index > 0) {
             Haptics.selectionAsync().catch(() => {});
             onMove(index, -1);
+          } else if (gs.dy >= 34 && index + 4 < total) {
+            Haptics.selectionAsync().catch(() => {});
+            onMove(index, 4);
+          } else if (gs.dy <= -34 && index - 4 >= 0) {
+            Haptics.selectionAsync().catch(() => {});
+            onMove(index, -4);
           }
         },
         onPanResponderTerminate: () => {
@@ -127,7 +132,7 @@ function DraggableDockTile({
       : theme.surfaceElevated;
   const iconColor = isSolid ? '#FFFFFF' : baseColor;
   const borderCol = isSolid
-    ? hexToRgba('#FFFFFF', 0.22)
+    ? hexToRgba('#FFFFFF', 0.24)
     : colorStyle === 'glass'
       ? baseColor
       : hexToRgba(baseColor, 0.35);
@@ -137,23 +142,39 @@ function DraggableDockTile({
   return (
     <Animated.View
       {...(editMode ? responder.panHandlers : {})}
-      style={{
-        transform: [{ translateX: dragX }, { scale: dragging ? 1.08 : 1 }],
-        zIndex: dragging ? 20 : 1,
-      }}
+      style={[
+        styles.gridCell,
+        {
+          transform: [{ translateX: dragX }, { scale: dragging ? 1.07 : 1 }],
+          zIndex: dragging ? 20 : 1,
+        },
+      ]}
     >
       <TouchableOpacity
         activeOpacity={0.82}
         onPress={editMode ? () => onMove(index, index < total - 1 ? 1 : -1) : item.onPress}
         style={[
           styles.tileWrap,
-          isPill && { flexDirection: 'row', gap: 5, paddingHorizontal: 11, height: 42, borderRadius: 22, backgroundColor: tileBg, borderWidth: 1, borderColor: borderCol },
+          isPill && {
+            flexDirection: 'row',
+            gap: 4,
+            width: '100%',
+            paddingHorizontal: 6,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: tileBg,
+            borderWidth: 1,
+            borderColor: borderCol,
+          },
         ]}
       >
         {isPill ? (
           <>
-            <Ionicons name={item.icon} size={16} color={iconColor} />
-            <Text style={[styles.pillLabel, { color: isSolid ? '#FFFFFF' : theme.text }]} numberOfLines={1}>
+            <Ionicons name={item.icon} size={15} color={iconColor} />
+            <Text
+              style={[styles.pillLabel, { color: isSolid ? '#FFFFFF' : theme.text }]}
+              numberOfLines={1}
+            >
               {item.shortLabel}
             </Text>
           </>
@@ -170,7 +191,7 @@ function DraggableDockTile({
                 },
               ]}
             >
-              <Ionicons name={item.icon} size={20} color={iconColor} />
+              <Ionicons name={item.icon} size={21} color={iconColor} />
               {item.badge ? (
                 <View style={[styles.badgeDot, { backgroundColor: isSolid ? '#0F172A' : theme.accent }]}>
                   <Text style={styles.badgeText}>{item.badge}</Text>
@@ -182,6 +203,7 @@ function DraggableDockTile({
             </Text>
           </>
         )}
+
         {editMode ? (
           <View style={[styles.dragTag, { backgroundColor: theme.surfaceElevated, borderColor: theme.accent }]}>
             <Ionicons name="swap-horizontal" size={9} color={theme.accent} />
@@ -193,10 +215,10 @@ function DraggableDockTile({
 }
 
 /**
- * Interactive Homepage Icon Dock
- * - Drag left/right (in Edit mode) to reorder icons
- * - Customize icon shapes (Circle / Squircle / Rounded / Pill) & color themes
- * - Persisted cleanly via `app_settings` (`home_dock_order_json`, `home_dock_shape`, `home_dock_style`)
+ * Interactive 4x2 Homepage Quick-Action Icon Grid (ALL 8 options visible at once — zero hidden scroll!)
+ * - 4 icons on top row, 4 icons on bottom row
+ * - Drag or tap in Edit mode to swap order
+ * - Customize shapes (Circle / Squircle / Rounded / Pill) & colors (Accent / Pastel / Glass / Mix)
  */
 export default function HomeQuickIconDock({
   items = [],
@@ -233,7 +255,7 @@ export default function HomeQuickIconDock({
     <View style={styles.container}>
       <View style={styles.topRow}>
         <Text style={[styles.caption, { color: theme.textMuted }]}>
-          {editMode ? 'Drag icons ← / → to reorder' : 'QUICK ACTIONS'}
+          {editMode ? 'Tap or drag any icon to swap position' : 'QUICK ACTIONS (ALL 8)'}
         </Text>
         <TouchableOpacity
           activeOpacity={0.8}
@@ -266,12 +288,8 @@ export default function HomeQuickIconDock({
         </TouchableOpacity>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEnabled={!editMode}
-        contentContainerStyle={styles.scrollRow}
-      >
+      {/* Clean 4×2 Wrapped Grid — ALL 8 options visible at once, zero horizontal scrolling */}
+      <View style={styles.gridWrap}>
         {orderedItems.map((item, idx) => (
           <DraggableDockTile
             key={item.id}
@@ -285,7 +303,7 @@ export default function HomeQuickIconDock({
             onMove={handleMove}
           />
         ))}
-      </ScrollView>
+      </View>
 
       {editMode ? (
         <View
@@ -358,36 +376,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 7,
+    marginBottom: 8,
     paddingHorizontal: 2,
   },
   caption: {
     fontSize: 9.5,
     fontWeight: '800',
-    letterSpacing: 0.7,
+    letterSpacing: 0.6,
   },
   customizeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: 1,
   },
-  scrollRow: {
-    gap: 10,
-    paddingVertical: 2,
-    paddingHorizontal: 2,
+  gridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  gridCell: {
+    width: '23.5%',
+    alignItems: 'center',
   },
   tileWrap: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   iconBox: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#0F172A',
@@ -397,15 +421,15 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   tileLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '700',
     marginTop: 4,
-    maxWidth: 56,
     textAlign: 'center',
   },
   pillLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
+    flexShrink: 1,
   },
   badgeDot: {
     position: 'absolute',
@@ -426,7 +450,7 @@ const styles = StyleSheet.create({
   dragTag: {
     position: 'absolute',
     top: -4,
-    left: -4,
+    left: 6,
     width: 16,
     height: 16,
     borderRadius: 8,
@@ -435,7 +459,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   editorBar: {
-    marginTop: 8,
+    marginTop: 9,
     borderRadius: 14,
     padding: 9,
     borderWidth: 1,

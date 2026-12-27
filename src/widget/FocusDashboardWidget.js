@@ -1252,6 +1252,27 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           <TextWidget text="⚙" style={{ fontSize: 12, fontWeight: 'bold', color: palette.textMuted }} />
         </FlexWidget>
       </FlexWidget>
+
+      {cfg.showTicker !== false && cfg.tickerText ? (
+        <FlexWidget
+          style={{
+            width: 'match_parent',
+            marginTop: 5,
+            backgroundColor: palette.recessedBg,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <TextWidget
+            text={`✨ ${String(cfg.tickerText)}`}
+            maxLines={1}
+            style={{ fontSize: 8.5, fontWeight: 'bold', color: accent }}
+          />
+        </FlexWidget>
+      ) : null}
     </TexturedWidgetSurface>
   );
 }

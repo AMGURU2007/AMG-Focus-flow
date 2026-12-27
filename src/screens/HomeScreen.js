@@ -590,7 +590,7 @@ export default function HomeScreen({ navigation }) {
 
               <View style={styles.headerDivider} />
 
-              <View style={styles.header}>
+              <View style={styles.headerBlock}>
                 <TouchableOpacity
                   activeOpacity={0.92}
                   onPress={() =>
@@ -604,69 +604,68 @@ export default function HomeScreen({ navigation }) {
                     })
                   }
                   onLongPress={openLiveThemeBar}
-                  delayLongPress={380}
-                  style={styles.headerLeft}
+                  delayLongPress={360}
+                  style={styles.nameFullRow}
                 >
-                  <View style={styles.nameStreakRow}>
-                    <CompanionMascot
-                      companionId={companionId}
-                      mood={settings.smiley_mood || 'happy'}
-                      state={activeTimer ? 'dance' : 'idle'}
-                      accent={theme.accent}
-                      size={44}
-                      showPulseRing={Boolean(activeTimer)}
-                      onPress={() =>
-                        triggerCelebration({
-                          mode: companionId === 'peacock' ? 'dance_peacock' : 'heart_eyes',
-                          companionId,
-                          companionState: 'dance',
-                          title: 'Keep Shining!',
-                          subtitle: 'Tap any task to celebrate your progress.',
-                          duration: 1750,
-                        })
-                      }
-                    />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[styles.greeting, { color: theme.textMuted }]}>
-                        {getDynamicGreeting(nowClock)}
-                      </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                        <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
-                          {settings.user_name || 'Friend'}
-                        </Text>
-                        <View
-                          style={[
-                            styles.streakPill,
-                            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                          ]}
-                        >
-                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>
-                            🔥 {analytics.streakDays}d
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
+                  <CompanionMascot
+                    companionId={companionId}
+                    mood={settings.smiley_mood || 'happy'}
+                    state={activeTimer ? 'dance' : 'idle'}
+                    accent={theme.accent}
+                    size={48}
+                    showPulseRing={Boolean(activeTimer)}
+                    onPress={() =>
+                      triggerCelebration({
+                        mode: companionId === 'peacock' ? 'dance_peacock' : 'heart_eyes',
+                        companionId,
+                        companionState: 'dance',
+                        title: 'Keep Shining!',
+                        subtitle: 'Tap any task to celebrate your progress.',
+                        duration: 1750,
+                      })
+                    }
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.greeting, { color: theme.textMuted }]}>
+                      {getDynamicGreeting(nowClock)}
+                    </Text>
+                    <Text style={[styles.userNameFull, { color: theme.text }]}>
+                      {settings.user_name || 'Friend'}
+                    </Text>
                   </View>
                 </TouchableOpacity>
 
-                <View ref={(el) => registerTourTarget('home_schedule_mode', el)} collapsable={false}>
-                  <TouchableOpacity
-                    activeOpacity={0.82}
-                    onPress={() => setScheduleModeVisible(true)}
+                <View style={styles.metaPillRow}>
+                  <View
                     style={[
-                      styles.presetPill,
-                      { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
+                      styles.streakPill,
+                      { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
                     ]}
                   >
-                    <Text style={[styles.presetText, { color: theme.text }]} numberOfLines={1}>
-                      {settings.schedule_mode === 'EXAM'
-                        ? 'Exam Week'
-                        : settings.schedule_mode === 'PREP'
-                          ? 'Prep Week'
-                          : 'Normal Week'}
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accent }}>
+                      🔥 {analytics.streakDays}d Streak
                     </Text>
-                    <Ionicons name="caret-down" size={11} color={theme.textMuted} />
-                  </TouchableOpacity>
+                  </View>
+
+                  <View ref={(el) => registerTourTarget('home_schedule_mode', el)} collapsable={false}>
+                    <TouchableOpacity
+                      activeOpacity={0.82}
+                      onPress={() => setScheduleModeVisible(true)}
+                      style={[
+                        styles.presetPill,
+                        { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
+                      ]}
+                    >
+                      <Text style={[styles.presetText, { color: theme.text }]} numberOfLines={1}>
+                        {settings.schedule_mode === 'EXAM'
+                          ? 'Exam Week'
+                          : settings.schedule_mode === 'PREP'
+                            ? 'Prep Week'
+                            : 'Normal Week'}
+                      </Text>
+                      <Ionicons name="caret-down" size={11} color={theme.textMuted} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
 
@@ -2136,6 +2135,27 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: 'rgba(148, 163, 184, 0.2)',
     marginBottom: 9,
+  },
+  headerBlock: {
+    gap: 8,
+  },
+  nameFullRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  userNameFull: {
+    fontSize: 21,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+    lineHeight: 26,
+    flexShrink: 1,
+  },
+  metaPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   timerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   trackLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

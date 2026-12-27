@@ -114,6 +114,40 @@ export default function ThemeSettingsScreen({ navigation }) {
           </View>
         ) : null}
 
+        {/* Live Active Element Preview Card — proves every tap updates instantly */}
+        <NeuCard theme={theme} padding={13} style={{ marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+            <CompanionMascot
+              companionId={companionId}
+              state="focus"
+              accent={theme.accent}
+              size={54}
+              showPulseRing
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 9.5, fontWeight: '900', color: theme.accent, letterSpacing: 0.7 }}>
+                LIVE ACTIVE PREVIEW
+              </Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: theme.text }} numberOfLines={1}>
+                {COMPANION_OPTIONS.find((c) => c.key === companionId)?.name || 'Study Buddy'}
+              </Text>
+              <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.textMuted }} numberOfLines={1}>
+                {theme.colorThemeName} · {effectiveBaseMode.toUpperCase()} · {settings.home_card_style || 'neumorphic'} · {settings.home_density || 'spacious'}
+              </Text>
+            </View>
+            <View
+              style={{
+                backgroundColor: '#10B981',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 999,
+              }}
+            >
+              <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFFFFF' }}>✓ LIVE</Text>
+            </View>
+          </View>
+        </NeuCard>
+
         {/* 1. Realistic Animated Companion Mascot Picker + Pop-Up Previews */}
         <NeuCard theme={theme} radius={22} padding={14} style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
