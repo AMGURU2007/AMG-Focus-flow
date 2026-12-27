@@ -735,13 +735,19 @@ export function AppProvider({ children }) {
 
   const saveSettingValue = useCallback(async (key, value) => {
     const strVal = String(value);
-    await setSetting(key, strVal);
-    setSettings((prev) => ({ ...prev, [key]: strVal }));
+    // Optimistic synchronous UI update so theme, dock shapes & elements respond INSTANTLY
+    setSettings((prev) => (prev[key] === strVal ? prev : { ...prev, [key]: strVal }));
+    try {
+      await setSetting(key, strVal);
+    } catch {
+      // ignore transient write error
+    }
   }, []);
 
   const applyAppearanceSettings = useCallback(async (updates = {}) => {
     const entries = Object.entries(updates).map(([k, v]) => [k, String(v)]);
-    await Promise.all(entries.map(([k, v]) => setSetting(k, v)));
+    if (entries.length === 0) return;
+    // Optimistic synchronous state update (zero lag on rapid swipes / color wheel / long-press!)
     setSettings((prev) => {
       const next = { ...prev };
       entries.forEach(([k, v]) => {
@@ -749,6 +755,11 @@ export function AppProvider({ children }) {
       });
       return next;
     });
+    try {
+      await Promise.all(entries.map(([k, v]) => setSetting(k, v)));
+    } catch {
+      // ignore transient write error
+    }
   }, []);
 
   const cycleThemeMode = useCallback(async () => {

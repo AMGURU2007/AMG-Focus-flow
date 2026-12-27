@@ -53,6 +53,7 @@ import {
 import { computeThirtyDayHabitHeatmap } from '../services/widgetBlocksService';
 import {
   BASE_SURFACE_MODES,
+  CARD_STYLES,
   COCKPIT_MODES,
   COLOR_THEMES,
   COMPANION_OPTIONS,
@@ -224,6 +225,10 @@ export default function HomeScreen({ navigation }) {
       custom_accent_hex: settings.custom_accent_hex || '#FF5A36',
       cockpit_mode: settings.cockpit_mode || 'internship',
       companion_id: settings.companion_id || 'study_book',
+      home_card_style: settings.home_card_style || 'neumorphic',
+      home_border_glow: settings.home_border_glow || 'subtle',
+      home_dock_shape: settings.home_dock_shape || 'squircle',
+      home_dock_style: settings.home_dock_style || 'vibrant',
     };
     setShowInlineWheel(false);
     setLiveThemeOpen(true);
@@ -518,7 +523,7 @@ export default function HomeScreen({ navigation }) {
               {/* Dedicated padded logo row — guaranteed zero clipping on every screen size */}
               <View style={styles.brandRow}>
                 <View style={styles.brandLogoSlot}>
-                  <AppLogoIcon size={36} theme={theme} animated />
+                  <AppLogoIcon size={40} theme={theme} animated showRing />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.brandTitle, { color: theme.text }]} numberOfLines={1}>
@@ -531,9 +536,9 @@ export default function HomeScreen({ navigation }) {
                 <View style={styles.topIconRow}>
                   <TouchableOpacity
                     activeOpacity={0.82}
-                    onPress={() => navigation.navigate('ThemeSettings')}
-                    onLongPress={openLiveThemeBar}
-                    accessibilityLabel="Open Theme Settings"
+                    onPress={openLiveThemeBar}
+                    onLongPress={() => navigation.navigate('ThemeSettings')}
+                    accessibilityLabel="Quick Live Theme & Elements Customizer"
                     style={[
                       styles.miniCustomizeBtn,
                       {
@@ -1802,14 +1807,72 @@ export default function HomeScreen({ navigation }) {
               </View>
             ) : null}
 
-            {/* Row 3: Cockpit Mode Quick Switcher */}
+            {/* Row 3: Live Card Style + Icon Shape Quick Switchers */}
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              {CARD_STYLES.map((cs) => {
+                const sel = (settings.home_card_style || 'neumorphic') === cs.key;
+                return (
+                  <TouchableOpacity
+                    key={cs.key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      applyAppearanceSettings({ home_card_style: cs.key });
+                    }}
+                    style={[
+                      styles.liveModePill,
+                      {
+                        backgroundColor: sel ? theme.accent : theme.trackBg,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }} numberOfLines={1}>
+                      {cs.key === 'neumorphic' ? 'Neumorph' : cs.key === 'glass' ? 'Glass' : 'Flat'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              {[
+                { id: 'circle', label: '○' },
+                { id: 'squircle', label: '▢' },
+                { id: 'pill', label: '▭' },
+              ].map((sh) => {
+                const sel = (settings.home_dock_shape || 'squircle') === sh.id;
+                return (
+                  <TouchableOpacity
+                    key={sh.id}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      applyAppearanceSettings({ home_dock_shape: sh.id });
+                    }}
+                    style={[
+                      styles.liveModePill,
+                      {
+                        flex: 0.48,
+                        backgroundColor: sel ? theme.accentSoft : theme.trackBg,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: sel ? theme.accent : theme.text }}>
+                      {sh.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Row 4: Cockpit Mode Quick Switcher */}
             <View style={{ flexDirection: 'row', gap: 5 }}>
               {COCKPIT_MODES.map((cm) => {
                 const sel = cockpitMode === cm.key;
                 return (
                   <TouchableOpacity
                     key={cm.key}
-                    onPress={() => saveSettingValue('cockpit_mode', cm.key)}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      applyAppearanceSettings({ cockpit_mode: cm.key });
+                    }}
                     style={[
                       styles.liveModePill,
                       {
@@ -2160,6 +2223,7 @@ const styles = StyleSheet.create({
     top: 46,
     left: 16,
     right: 16,
+    zIndex: 95,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -2167,13 +2231,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1.5,
-    elevation: 10,
+    elevation: 22,
   },
   liveBottomSheet: {
     position: 'absolute',
     left: 14,
     right: 14,
     bottom: 10,
+    zIndex: 95,
     borderRadius: 22,
     padding: 12,
     borderWidth: 1.5,
@@ -2181,7 +2246,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 12,
+    elevation: 24,
   },
   liveModePill: {
     flex: 1,

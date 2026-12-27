@@ -3,6 +3,7 @@ import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } fr
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import AppLogoIcon from '../components/AppLogoIcon';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import ReminderFormModal from '../components/ReminderFormModal';
@@ -190,9 +191,12 @@ export default function CalendarScreen({ route, navigation }) {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.eyebrow, { color: theme.accent }]}>AMG FOCUS</Text>
-            <Text style={[styles.title, { color: theme.text }]}>Calendar</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <AppLogoIcon size={34} theme={theme} showRing />
+            <View>
+              <Text style={[styles.eyebrow, { color: theme.accent }]}>AMG FOCUS FLOW</Text>
+              <Text style={[styles.title, { color: theme.text }]}>Calendar</Text>
+            </View>
           </View>
           <NeuButton
             size="sm"

@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import AppLogoIcon from '../components/AppLogoIcon';
 import FocusToolsModal from '../components/FocusToolsModal';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
@@ -240,12 +241,15 @@ export default function TasksScreen({ navigation }) {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <View style={styles.brandRow}>
-              <View style={[styles.brandDot, { backgroundColor: theme.accent }]} />
-              <Text style={[styles.brandText, { color: theme.accent }]}>AMG FOCUS</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <AppLogoIcon size={34} theme={theme} showRing />
+            <View>
+              <View style={styles.brandRow}>
+                <View style={[styles.brandDot, { backgroundColor: theme.accent }]} />
+                <Text style={[styles.brandText, { color: theme.accent }]}>AMG FOCUS FLOW</Text>
+              </View>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>Tasks & Schedule</Text>
             </View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Tasks & Schedule</Text>
           </View>
 
           <View style={styles.headerActions}>

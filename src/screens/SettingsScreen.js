@@ -310,8 +310,13 @@ export default function SettingsScreen({ navigation }) {
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>AMG FOCUS FLOW</Text>
-        <Text style={[styles.title, { color: theme.text }]}>Settings & Workspace</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <AppLogoIcon size={36} theme={theme} showRing />
+          <View>
+            <Text style={[styles.eyebrow, { color: theme.accent }]}>AMG FOCUS FLOW</Text>
+            <Text style={[styles.title, { color: theme.text, marginBottom: 0 }]}>Settings & Workspace</Text>
+          </View>
+        </View>
 
         {/* ==================== GROUP 1: ACCOUNT & MULTI-DEVICE ==================== */}
         <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>

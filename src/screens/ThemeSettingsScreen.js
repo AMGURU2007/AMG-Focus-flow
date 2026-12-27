@@ -21,6 +21,7 @@ import {
   CARD_STYLES,
   COCKPIT_MODES,
   COLOR_THEMES,
+  COMPANION_CATEGORIES,
   COMPANION_OPTIONS,
   DENSITY_MODES,
   THEME_COLLECTIONS,
@@ -49,7 +50,13 @@ export default function ThemeSettingsScreen({ navigation }) {
   } = useApp();
 
   const [selectedCollection, setSelectedCollection] = useState('All');
+  const [selectedCompanionCat, setSelectedCompanionCat] = useState('All');
   const [toastMsg, setToastMsg] = useState('');
+
+  const filteredCompanions =
+    selectedCompanionCat === 'All'
+      ? COMPANION_OPTIONS
+      : COMPANION_OPTIONS.filter((c) => c.category === selectedCompanionCat);
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -131,12 +138,43 @@ export default function ThemeSettingsScreen({ navigation }) {
               </Text>
             </TouchableOpacity>
           </View>
-          <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 10 }}>
-            Transparent 3D mascots that dance, cheer & nudge you back into learning.
+          <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>
+            {COMPANION_OPTIONS.length} transparent 3D mascots, birds, flowers, trees & heritage icons.
           </Text>
 
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {COMPANION_CATEGORIES.map((cat) => {
+                const active = selectedCompanionCat === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setSelectedCompanionCat(cat)}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: active ? theme.accent : theme.trackBg,
+                        borderColor: active ? theme.accent : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '800',
+                        color: active ? '#FFFFFF' : theme.text,
+                      }}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+
           <View style={styles.companionGrid}>
-            {COMPANION_OPTIONS.map((comp) => {
+            {filteredCompanions.map((comp) => {
               const sel = companionId === comp.key;
               return (
                 <TouchableOpacity

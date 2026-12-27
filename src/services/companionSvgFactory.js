@@ -16,12 +16,26 @@
 const VALID_COMPANIONS = [
   'study_book',
   'peacock',
+  'peacock_thinking',
   'smiley',
   'saraswati',
   'krishna',
   'murugan',
+  'temple_gopuram',
   'focus_owl',
+  'parrot',
+  'pigeon',
   'zen_lotus',
+  'lotus_stem',
+  'lotus_pond',
+  'sunflower_happy',
+  'sunflower',
+  'jasmine',
+  'red_rose',
+  'banyan_tree',
+  'coconut_tree',
+  'banana_tree',
+  'palm_tree',
 ];
 
 export function normalizeCompanionId(raw = 'study_book') {

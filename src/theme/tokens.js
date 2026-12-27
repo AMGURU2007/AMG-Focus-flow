@@ -185,15 +185,34 @@ export const COLOR_THEMES = [
 export const THEME_COLLECTIONS = ['Signature', 'Heritage', 'Nature & Focus'];
 
 export const COMPANION_OPTIONS = [
-  { key: 'study_book', name: 'Study Buddy', tag: 'Study', defaultTheme: 'sky', subtitle: 'Animated notebook writing with pencil' },
-  { key: 'peacock', name: 'Royal Peacock', tag: 'Focus', defaultTheme: 'peacock', subtitle: 'Shimmering fanned plume reacts to streaks' },
-  { key: 'smiley', name: 'Sunny Smiley', tag: 'Classic', defaultTheme: 'gold', subtitle: 'Expressive 3D-style sphere with mood shifts' },
-  { key: 'saraswati', name: 'Wisdom Saraswati', tag: 'Heritage', defaultTheme: 'saraswati', subtitle: 'Glowing golden halo, veena & lotus aura' },
-  { key: 'krishna', name: 'Calm Krishna', tag: 'Heritage', defaultTheme: 'vrindavan', subtitle: 'Peacock feather sway & flute serenity' },
-  { key: 'murugan', name: 'Courage Murugan', tag: 'Heritage', defaultTheme: 'vel', subtitle: 'Shining golden vel & protective aura' },
-  { key: 'focus_owl', name: 'Night Owl', tag: 'Bonus', defaultTheme: 'aurora', subtitle: 'Sharp-eyed scholar for late-night study' },
-  { key: 'zen_lotus', name: 'Zen Lotus', tag: 'Bonus', defaultTheme: 'sakura', subtitle: 'Blooming breathing petals for Yoga & calm' },
+  // Mascots & Heritage
+  { key: 'study_book', name: 'Study Buddy', tag: 'Study', category: 'Mascots', defaultTheme: 'sky', subtitle: 'Cute 3D notebook with pencil' },
+  { key: 'peacock', name: 'Royal Peacock', tag: 'Focus', category: 'Birds', defaultTheme: 'peacock', subtitle: 'Shimmering fanned plume reacts to streaks' },
+  { key: 'peacock_thinking', name: 'Think Peacock', tag: 'Smart', category: 'Birds', defaultTheme: 'aurora', subtitle: 'Wise thinking peacock for positive nudges' },
+  { key: 'focus_owl', name: 'Night Owl', tag: 'Focus', category: 'Birds', defaultTheme: 'gold', subtitle: '3D sharp-eyed scholar for deep study' },
+  { key: 'parrot', name: 'Green Parrot', tag: 'Fresh', category: 'Birds', defaultTheme: 'matcha', subtitle: 'Vibrant emerald cheerleader for streaks' },
+  { key: 'pigeon', name: 'Peace Pigeon', tag: 'Calm', category: 'Birds', defaultTheme: 'nordic', subtitle: 'Gentle iridescent calm companion' },
+  { key: 'smiley', name: 'Sunny Smiley', tag: 'Classic', category: 'Mascots', defaultTheme: 'gold', subtitle: 'Expressive 3D yellow smile sphere' },
+  { key: 'saraswati', name: 'Saraswati', tag: 'Heritage', category: 'Heritage', defaultTheme: 'saraswati', subtitle: 'Wisdom, veena & sacred lotus aura' },
+  { key: 'krishna', name: 'Calm Krishna', tag: 'Heritage', category: 'Heritage', defaultTheme: 'vrindavan', subtitle: 'Peacock feather sway & flute serenity' },
+  { key: 'murugan', name: 'Murugan', tag: 'Heritage', category: 'Heritage', defaultTheme: 'vel', subtitle: 'Courageous golden vel & protective aura' },
+  { key: 'temple_gopuram', name: 'Gopuram', tag: 'Heritage', category: 'Heritage', defaultTheme: 'vel', subtitle: 'Dravidian temple tower heritage emblem' },
+  // Flowers
+  { key: 'zen_lotus', name: 'Zen Lotus', tag: 'Calm', category: 'Flowers', defaultTheme: 'sakura', subtitle: 'Pure 3D blooming lotus for Yoga & calm' },
+  { key: 'lotus_stem', name: 'Lotus Stem', tag: 'Grace', category: 'Flowers', defaultTheme: 'rose', subtitle: 'Pink lotus rising cleanly with leaves' },
+  { key: 'lotus_pond', name: 'Lotus Pond', tag: 'Serene', category: 'Flowers', defaultTheme: 'peacock', subtitle: 'Still teal pond & floating lily pads' },
+  { key: 'sunflower_happy', name: 'Sunny Bloom', tag: 'Joy', category: 'Flowers', defaultTheme: 'gold', subtitle: 'Cheerful smiling sunflower for high energy' },
+  { key: 'sunflower', name: 'Sunflower', tag: 'Warm', category: 'Flowers', defaultTheme: 'gold', subtitle: 'Natural sunlit golden sunflower' },
+  { key: 'jasmine', name: 'Jasmine', tag: 'Pure', category: 'Flowers', defaultTheme: 'sage', subtitle: 'Fresh fragrant white malli blossoms' },
+  { key: 'red_rose', name: 'Red Rose', tag: 'Bold', category: 'Flowers', defaultTheme: 'rose', subtitle: 'Deep crimson blooming rose bush' },
+  // Trees
+  { key: 'banyan_tree', name: 'Banyan Tree', tag: 'Roots', category: 'Trees', defaultTheme: 'matcha', subtitle: 'Grounded deep roots for lasting habits' },
+  { key: 'coconut_tree', name: 'Coconut Palm', tag: 'Breeze', category: 'Trees', defaultTheme: 'sage', subtitle: 'Relaxed coastal shade & clarity' },
+  { key: 'banana_tree', name: 'Banana Tree', tag: 'Growth', category: 'Trees', defaultTheme: 'matcha', subtitle: 'Abundant growth & fresh prosperity' },
+  { key: 'palm_tree', name: 'Palmyra Palm', tag: 'Strong', category: 'Trees', defaultTheme: 'peacock', subtitle: 'Tall resilient Tamil Nadu palm tree' },
 ];
+
+export const COMPANION_CATEGORIES = ['All', 'Mascots', 'Birds', 'Flowers', 'Trees', 'Heritage'];
 
 const THEME_KEY_ALIASES = {
   blue: 'sky',

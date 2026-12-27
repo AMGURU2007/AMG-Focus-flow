@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
+import AppLogoIcon from '../components/AppLogoIcon';
 import ColorWheelPicker from '../components/ColorWheelPicker';
 import CompanionMascot from '../components/CompanionMascot';
 import NeuButton from '../components/NeuButton';
@@ -857,7 +858,10 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           >
             <Ionicons name="chevron-back" size={20} color={theme.text} />
           </TouchableOpacity>
-          <View style={{ flex: 1, marginLeft: 10 }}>
+          <View style={{ marginLeft: 8 }}>
+            <AppLogoIcon size={32} theme={theme} showRing />
+          </View>
+          <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={[styles.title, { color: theme.text }]}>
               Widget Studio
             </Text>
