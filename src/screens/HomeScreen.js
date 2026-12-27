@@ -757,18 +757,32 @@ export default function HomeScreen({ navigation }) {
                 );
               })
             ) : (
-              <View style={{ paddingTop: 4 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                  <CompanionMascot
-                    companionId="peacock_thinking"
-                    state="thinking"
-                    accent={theme.accent}
-                    size={42}
-                  />
-                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: theme.textMuted, lineHeight: 17 }}>
-                    All caught up! Pick a 1-tap focus block below to build momentum:
-                  </Text>
-                </View>
+              <View style={{ paddingTop: 4, gap: 8 }}>
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => handleOpenQuickAddTask('')}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    backgroundColor: theme.trackBg,
+                    borderColor: theme.accentBorder,
+                    borderWidth: 1,
+                    borderRadius: 14,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Ionicons name="add-circle" size={20} color={theme.accent} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.text }}>
+                      No active tasks scheduled right now
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
+                      Tap here to add your own task, or pick a quick template:
+                    </Text>
+                  </View>
+                </TouchableOpacity>
                 <SmartStarterStrip
                   items={SMART_TASK_STARTERS.slice(0, 3)}
                   onSelect={handleQuickStartStarter}

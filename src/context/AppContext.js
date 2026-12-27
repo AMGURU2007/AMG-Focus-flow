@@ -413,16 +413,26 @@ export function AppProvider({ children }) {
     }).catch(() => {});
   }, [isReady, needsSignIn]);
 
+  // Request core permissions cleanly once after onboarding completes (zero silent failures)
+  useEffect(() => {
+    if (!isReady || needsSignIn || !hasCompletedOnboarding) return;
+    if (settings.has_requested_initial_perms === '1') return;
+    setSetting('has_requested_initial_perms', '1').catch(() => {});
+    setSettings((prev) => ({ ...prev, has_requested_initial_perms: '1' }));
+    requestNotificationPermissions().catch(() => {});
+  }, [isReady, needsSignIn, hasCompletedOnboarding, settings.has_requested_initial_perms]);
+
   useEffect(() => {
     if (!isReady || needsSignIn || devSession || !hasCompletedOnboarding) return undefined;
-    if (settings.has_completed_tour !== '1') {
+    const shownCount = Number(settings.tour_shown_count || 0);
+    if (settings.has_completed_tour !== '1' || shownCount < 2) {
       const id = setTimeout(() => {
         setTourVisible(true);
       }, 450);
       return () => clearTimeout(id);
     }
     return undefined;
-  }, [isReady, needsSignIn, devSession, hasCompletedOnboarding, settings.has_completed_tour]);
+  }, [isReady, needsSignIn, devSession, hasCompletedOnboarding, settings.has_completed_tour, settings.tour_shown_count]);
 
   useEffect(() => {
     if (!activeTimer) {
@@ -1293,8 +1303,12 @@ export function AppProvider({ children }) {
 
   const completeTour = useCallback(async () => {
     setTourVisible(false);
-    await saveSettingValue('has_completed_tour', '1');
-  }, [saveSettingValue]);
+    const nextCount = Math.min(2, Number(settings.tour_shown_count || 0) + 1);
+    await Promise.all([
+      saveSettingValue('tour_shown_count', String(nextCount)),
+      saveSettingValue('has_completed_tour', '1'),
+    ]);
+  }, [settings.tour_shown_count, saveSettingValue]);
 
   const replayTour = useCallback(() => {
     setTourVisible(true);

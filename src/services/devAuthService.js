@@ -7,6 +7,7 @@ import {
   updateDevCustomCredentials,
   updateDevPasswordHash,
 } from '../db/database';
+import { pushDeveloperCredentialsToSheet } from './cloudSyncService';
 import { saveDevUsernameSecure } from './securityService';
 
 export const DEV_HASH_SALT = 'AMG_FOCUS_DEV_V1';
@@ -111,6 +112,12 @@ export async function setCustomDevCredentials(email, customUsername, newPassword
   const nextHash = await hashDevPassword(email, newPassword);
   await updateDevCustomCredentials(email, cleanUser, nextHash);
   await saveDevUsernameSecure(cleanUser);
+  pushDeveloperCredentialsToSheet({
+    email,
+    username: cleanUser,
+    password_hash: nextHash,
+    role: actingRole,
+  }).catch(() => {});
   return { username: cleanUser };
 }
 
@@ -124,6 +131,12 @@ export async function changeDeveloperPassword(email, currentPassword, newPasswor
   }
   const nextHash = await hashDevPassword(email, newPassword);
   await updateDevPasswordHash(email, nextHash);
+  pushDeveloperCredentialsToSheet({
+    email,
+    username: check.account?.username || '',
+    password_hash: nextHash,
+    role: check.account?.role || 'OWNER',
+  }).catch(() => {});
   return true;
 }
 
@@ -152,6 +165,12 @@ export async function addSecondaryDeveloper(email, password, role = 'VIEW_ONLY',
     password_hash: passwordHash,
     role: assignedRole,
   });
+  pushDeveloperCredentialsToSheet({
+    email: normEmail,
+    username: '',
+    password_hash: passwordHash,
+    role: assignedRole,
+  }).catch(() => {});
   return listDeveloperAccounts();
 }
 

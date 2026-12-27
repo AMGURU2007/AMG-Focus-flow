@@ -6,6 +6,7 @@ import {
   SvgWidget,
   TextWidget,
 } from 'react-native-android-widget';
+import { getCompanionImageAsset } from '../assets/companionAssets';
 import {
   buildLiveGraphSvg,
   buildSmileyCompanionSvg,
@@ -289,9 +290,19 @@ function ActionableFeedRow({ task, recessedBg, borderCol, textMain, textMuted, i
   );
 }
 
-function SmileyCompanionTile({ smileySvg, mood, cardBg, borderCol, textMuted, compact = false }) {
+function SmileyCompanionTile({
+  smileySvg,
+  companionImg = null,
+  customIconUri = '',
+  mood,
+  cardBg,
+  borderCol,
+  textMuted,
+  compact = false,
+}) {
   const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : '😊 Ready';
   const captionColor = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : textMuted;
+  const imgPx = compact ? 38 : 44;
 
   return (
     <FlexWidget
@@ -307,10 +318,27 @@ function SmileyCompanionTile({ smileySvg, mood, cardBg, borderCol, textMuted, co
         borderColor: borderCol,
       }}
     >
-      <SvgWidget
-        svg={smileySvg}
-        style={{ width: compact ? 36 : 44, height: compact ? 36 : 44 }}
-      />
+      {customIconUri && /^file:\/\//i.test(customIconUri) ? (
+        <ImageWidget
+          image={customIconUri}
+          imageWidth={imgPx}
+          imageHeight={imgPx}
+          radius={10}
+          resizeMode="cover"
+        />
+      ) : companionImg ? (
+        <ImageWidget
+          image={companionImg}
+          imageWidth={imgPx}
+          imageHeight={imgPx}
+          resizeMode="contain"
+        />
+      ) : (
+        <SvgWidget
+          svg={smileySvg}
+          style={{ width: imgPx, height: imgPx }}
+        />
+      )}
       <TextWidget
         text={caption}
         maxLines={1}
@@ -486,6 +514,11 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const smileyMood = ['happy', 'heart', 'sad'].includes(snap.smileyMood)
     ? snap.smileyMood
     : smileyState.mood || 'happy';
+
+  const customIconUri = String(cfg.customWidgetIconUri || '').trim();
+  const companionImg = customIconUri
+    ? null
+    : getCompanionImageAsset(snap.companionId || 'study_book', isRunning ? 'focus' : 'idle', smileyMood);
 
   const smileySvg = buildSmileyCompanionSvg({
     companionId: snap.companionId || 'study_book',
@@ -753,6 +786,8 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
               <FlexWidget style={{ marginRight: showRing ? 6 : 0 }}>
                 <SmileyCompanionTile
                   smileySvg={smileySvg}
+                  companionImg={companionImg}
+                  customIconUri={customIconUri}
                   mood={smileyMood}
                   cardBg={palette.cardBg}
                   borderCol={palette.border}
@@ -1201,6 +1236,8 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           <FlexWidget style={{ marginRight: 7 }}>
             <SmileyCompanionTile
               smileySvg={smileySvg}
+              companionImg={companionImg}
+              customIconUri={customIconUri}
               mood={smileyMood}
               cardBg={palette.cardBg}
               borderCol={palette.border}

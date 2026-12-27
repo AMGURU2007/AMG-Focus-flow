@@ -6,8 +6,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppLogoIcon from '../components/AppLogoIcon';
@@ -47,6 +47,7 @@ export default function ThemeSettingsScreen({ navigation }) {
     applyAppearanceSettings,
     saveSettingValue,
     triggerCelebration,
+    registerTourTarget,
   } = useApp();
 
   const [selectedCollection, setSelectedCollection] = useState('All');
@@ -76,7 +77,11 @@ export default function ThemeSettingsScreen({ navigation }) {
         ]}
       >
         {/* Dedicated Header */}
-        <View style={styles.header}>
+        <View
+          ref={(el) => registerTourTarget?.('theme_settings_header', el)}
+          collapsable={false}
+          style={styles.header}
+        >
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={[

@@ -2,22 +2,23 @@ import React from 'react';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { getPaperColorMeta, getPaperFontScale } from './stickyPaperPresets';
 
+// Default to crisp SOLID opaque paper so moon/busy wallpapers never muddy sticky notes!
 const ALPHA_MAP = {
   solid: 'FF',
-  frosted: 'E6',
-  glass: 'C4',
+  frosted: 'F2',
+  glass: 'DC',
 };
 
 const ROUNDNESS_MAP = {
-  sharp: 10,
-  rounded: 18,
-  pill: 26,
+  sharp: 8,
+  rounded: 16,
+  pill: 22,
 };
 
-function withAlpha(hex = '#FEF08A', transparency = 'frosted') {
+function withAlpha(hex = '#FEF08A', transparency = 'solid') {
   const clean = String(hex || '#FEF08A').trim();
   const base6 = /^#[0-9A-Fa-f]{6}/.test(clean) ? clean.slice(0, 7) : '#FEF08A';
-  const alpha = ALPHA_MAP[transparency] || ALPHA_MAP.frosted;
+  const alpha = ALPHA_MAP[transparency] || 'FF';
   return `${base6}${alpha}`;
 }
 
@@ -36,37 +37,45 @@ function parseChecklistLine(raw = '') {
 }
 
 function buildPushpinSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24">
-    <ellipse cx="12.5" cy="19.5" rx="4.5" ry="1.8" fill="rgba(0,0,0,0.22)" />
-    <path d="M11 11 L13 11 L12.3 19.5 L11.7 19.5 Z" fill="#64748B" />
-    <circle cx="12" cy="8.5" r="5.5" fill="#EF4444" />
-    <circle cx="10.2" cy="6.8" r="1.8" fill="rgba(255,255,255,0.55)" />
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <ellipse cx="14.5" cy="24" rx="6" ry="2.2" fill="rgba(15,23,42,0.28)" />
+    <path d="M12.7 13 L15.3 13 L14.4 23.5 L13.6 23.5 Z" fill="#475569" />
+    <circle cx="14" cy="9.5" r="7" fill="#DC2626" />
+    <circle cx="14" cy="9.5" r="5.4" fill="#EF4444" />
+    <ellipse cx="11.6" cy="7.2" rx="2.1" ry="1.4" fill="rgba(255,255,255,0.68)" transform="rotate(-24 11.6 7.2)" />
+  </svg>`;
+}
+
+function buildMaskingTapeSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="76" height="16" viewBox="0 0 76 16">
+    <rect x="2" y="1" width="72" height="14" rx="2" fill="rgba(255,255,255,0.62)" stroke="rgba(15,23,42,0.12)" stroke-width="1" />
+    <line x1="8" y1="4" x2="68" y2="4" stroke="rgba(255,255,255,0.55)" stroke-width="1" />
   </svg>`;
 }
 
 function buildPaperclipSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24">
-    <path d="M8.5 14.5 L14.5 8.5 C16.2 6.8 18.8 6.8 20.5 8.5 C22.2 10.2 22.2 12.8 20.5 14.5 L11.5 23.5 C8.8 26.2 4.5 26.2 1.8 23.5" stroke="none" fill="none" />
-    <path d="M15.5 6.5 L8.8 13.2 C7.6 14.4 7.6 16.4 8.8 17.6 C10 18.8 12 18.8 13.2 17.6 L19.2 11.6 C21 9.8 21 6.8 19.2 5 C17.4 3.2 14.4 3.2 12.6 5 L6 11.6" stroke="#64748B" stroke-width="2.1" stroke-linecap="round" fill="none" />
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M15.5 6.5 L8.8 13.2 C7.6 14.4 7.6 16.4 8.8 17.6 C10 18.8 12 18.8 13.2 17.6 L19.2 11.6 C21 9.8 21 6.8 19.2 5 C17.4 3.2 14.4 3.2 12.6 5 L6 11.6" stroke="#334155" stroke-width="2.4" stroke-linecap="round" fill="none" />
   </svg>`;
 }
 
-function buildCurledCornerSvg(foldHex = '#EAB308') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
-    <polygon points="0,22 22,0 22,22" fill="rgba(0,0,0,0.16)" />
-    <polygon points="0,22 0,4 18,22" fill="${foldHex}" />
+function buildCurledCornerSvg(foldHex = '#D97706') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <polygon points="0,28 28,0 28,28" fill="rgba(15,23,42,0.22)" />
+    <polygon points="0,28 0,4 24,28" fill="${foldHex}" />
+    <line x1="0" y1="4" x2="24" y2="28" stroke="rgba(255,255,255,0.5)" stroke-width="1.2" />
   </svg>`;
 }
 
 function buildTornEdgeSvg(colorHex = '#FEF08A') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="8" viewBox="0 0 180 8" preserveAspectRatio="none">
-    <polygon points="0,8 0,3 10,0 20,5 30,1 42,6 54,1 66,5 78,0 90,6 102,1 114,5 126,0 138,6 150,2 162,5 172,1 180,4 180,8" fill="${colorHex}" />
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="9" viewBox="0 0 200 9" preserveAspectRatio="none">
+    <polygon points="0,9 0,3 12,0 24,5 36,1 50,6 64,1 78,5 92,0 106,6 120,1 134,5 148,0 162,6 176,1 188,5 200,2 200,9" fill="${colorHex}" />
   </svg>`;
 }
 
 function buildLinedRuleSvg(inkHex = '#422006') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="1" viewBox="0 0 180 1" preserveAspectRatio="none">
-    <line x1="0" y1="0.5" x2="180" y2="0.5" stroke="${inkHex}" stroke-opacity="0.16" stroke-width="1" />
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="1" viewBox="0 0 200 1" preserveAspectRatio="none">
+    <line x1="0" y1="0.5" x2="200" y2="0.5" stroke="${inkHex}" stroke-opacity="0.2" stroke-width="1" />
   </svg>`;
 }
 
@@ -78,7 +87,7 @@ export function StickyNoteWidget({
   widgetHeight = 0,
 }) {
   const styleCfg = stickyStyle || {};
-  const paperStyle = note?.paper_style || styleCfg.paperStyle || 'curled';
+  const paperStyle = note?.paper_style || styleCfg.paperStyle || 'pushpin';
   const sizePreset = note?.size_preset || styleCfg.sizePreset || 'small_2x2';
   const presetFontMap = {
     small_2x2: 'small',
@@ -90,105 +99,50 @@ export function StickyNoteWidget({
   const sizeScale = getPaperFontScale(fontSizeId);
   const weight = fontStyleId === 'clean' ? 'normal' : 'bold';
   const fontFamily = fontStyleId === 'handwritten' ? 'serif' : 'sans-serif';
-  const transparency = styleCfg.transparency || 'solid';
+  // Enforce solid crisp paper unless user explicitly picked glass
+  const transparency = styleCfg.transparency === 'glass' ? 'glass' : 'solid';
   const roundness =
     paperStyle === 'torn'
       ? 6
       : paperStyle === 'rounded'
-        ? 24
-        : ROUNDNESS_MAP[styleCfg.roundness] || ROUNDNESS_MAP.rounded;
+        ? 22
+        : ROUNDNESS_MAP[styleCfg.roundness] || 14;
+
+  const baseColor = note?.color || styleCfg.color || (isDark ? '#FEF08A' : '#FEF08A');
+  const colorMeta = getPaperColorMeta(baseColor);
+  const bg = withAlpha(baseColor, transparency);
+  const ink = colorMeta.ink || '#422006';
+  const foldColor = colorMeta.fold || '#EAB308';
+  const edgeShadow = colorMeta.edge || 'rgba(15, 23, 42, 0.24)';
 
   const w = Number(widgetWidth) || 0;
   const h = Number(widgetHeight) || 0;
-  const isSmall =
-    sizePreset === 'small_2x2' && w < 230
-      ? true
-      : sizePreset === 'medium_3x2' || sizePreset === 'large_4x2'
-        ? false
-        : (w > 0 && w < 210) || (h > 0 && h < 180);
+  const isCompact = (w > 0 && w < 220) || (h > 0 && h < 190);
 
-  if (!note) {
-    const emptyBase = styleCfg.color || (isDark ? '#1E2128' : '#FEF08A');
-    const colorMeta = getPaperColorMeta(emptyBase);
-    const emptyBg = withAlpha(emptyBase, transparency);
-    const emptyInk = colorMeta.ink || (isDark ? '#E2E8F0' : '#422006');
-    return (
-      <FlexWidget
-        clickAction="OPEN_URI"
-        clickActionData={{ uri: 'amgfocusflow://quick/sticky' }}
-        style={{
-          height: 'match_parent',
-          width: 'match_parent',
-          backgroundColor: emptyBg,
-          borderRadius: roundness,
-          padding: isSmall ? 10 : 14,
-          justifyContent: 'center',
-          alignItems: 'center',
-          borderWidth: 1,
-          borderColor: 'rgba(15, 23, 42, 0.12)',
-        }}
-      >
-        <SvgWidget svg={buildPushpinSvg()} style={{ width: 20, height: 20 }} />
-        <TextWidget
-          text="STICKY NOTE"
-          style={{
-            fontSize: Math.round(9.5 * sizeScale),
-            fontWeight: 'bold',
-            color: emptyInk,
-            marginTop: 4,
-            marginBottom: 4,
-          }}
-        />
-        <TextWidget
-          text="Tap to write & pin a note"
-          maxLines={2}
-          style={{
-            fontSize: Math.round(11 * sizeScale),
-            fontWeight: weight,
-            fontFamily,
-            color: emptyInk,
-            textAlign: 'center',
-          }}
-        />
-      </FlexWidget>
-    );
-  }
-
-  const baseColor = note.color || styleCfg.color || '#FEF08A';
-  const colorMeta = getPaperColorMeta(baseColor);
-  const bg = withAlpha(baseColor, transparency);
-  const ink = colorMeta.ink;
-  const foldColor = colorMeta.fold;
-  const isDone = Number(note.is_done) === 1;
-  const rawLines = String(note.content || '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  /* ==================== Top Paper Decoration ==================== */
-  const renderTopDecoration = () => {
+  const renderTopHeaderDecor = () => {
     if (paperStyle === 'torn') {
       return (
-        <FlexWidget style={{ width: 'match_parent', marginBottom: 2 }}>
-          <SvgWidget svg={buildTornEdgeSvg(colorMeta.edge)} style={{ width: 'match_parent', height: 6 }} />
+        <FlexWidget style={{ width: 'match_parent', marginBottom: 4 }}>
+          <SvgWidget svg={buildTornEdgeSvg(edgeShadow)} style={{ width: 'match_parent', height: 7 }} />
         </FlexWidget>
       );
     }
     if (paperStyle === 'pushpin') {
       return (
-        <FlexWidget style={{ width: 'match_parent', alignItems: 'center', marginBottom: -2 }}>
-          <SvgWidget svg={buildPushpinSvg()} style={{ width: 18, height: 18 }} />
+        <FlexWidget style={{ width: 'match_parent', alignItems: 'center', marginTop: -4, marginBottom: 2 }}>
+          <SvgWidget svg={buildPushpinSvg()} style={{ width: 24, height: 24 }} />
         </FlexWidget>
       );
     }
-    return null;
+    return (
+      <FlexWidget style={{ width: 'match_parent', alignItems: 'center', marginTop: -5, marginBottom: 3 }}>
+        <SvgWidget svg={buildMaskingTapeSvg()} style={{ width: 72, height: 14 }} />
+      </FlexWidget>
+    );
   };
 
-  /* ==================== Small Mode (~2x2) ==================== */
-  if (isSmall) {
-    const titleLine = rawLines[0] || 'Sticky Note';
-    const previewLines = rawLines.length > 1 ? rawLines.slice(1, 3) : [];
-
+  /* Empty State — Crisp, inviting realistic paper card with pin & quick write pill */
+  if (!note) {
     return (
       <FlexWidget
         clickAction="OPEN_URI"
@@ -198,14 +152,41 @@ export function StickyNoteWidget({
           width: 'match_parent',
           backgroundColor: bg,
           borderRadius: roundness,
-          padding: 10,
+          padding: 12,
           flexDirection: 'column',
           justifyContent: 'space-between',
           borderWidth: 1,
-          borderColor: 'rgba(15, 23, 42, 0.12)',
+          borderColor: 'rgba(15, 23, 42, 0.14)',
         }}
       >
-        {renderTopDecoration()}
+        {renderTopHeaderDecor()}
+
+        <FlexWidget style={{ width: 'match_parent', flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <TextWidget
+            text="STICKY NOTE"
+            style={{
+              fontSize: 9.5,
+              fontWeight: 'bold',
+              color: ink,
+              marginBottom: 5,
+            }}
+          />
+          <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
+          <TextWidget
+            text="Tap to pin a quick thought, formula, or checklist"
+            maxLines={3}
+            style={{
+              fontSize: Math.round(11.5 * sizeScale),
+              fontWeight: weight,
+              fontFamily,
+              color: ink,
+              textAlign: 'center',
+              marginTop: 7,
+              marginBottom: 7,
+            }}
+          />
+          <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -213,84 +194,31 @@ export function StickyNoteWidget({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 4,
+            marginTop: 6,
           }}
         >
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {paperStyle === 'paperclip' ? (
-              <SvgWidget svg={buildPaperclipSvg()} style={{ width: 14, height: 14 }} />
-            ) : null}
-            <TextWidget
-              text={paperStyle === 'lined' ? 'NOTEPAD' : 'NOTE'}
-              style={{ fontSize: 8, fontWeight: 'bold', color: ink, marginLeft: paperStyle === 'paperclip' ? 3 : 0 }}
-            />
-          </FlexWidget>
           <FlexWidget
-            clickAction="TOGGLE_STICKY_DONE"
-            clickActionData={{ noteId: note.id }}
             style={{
-              width: 16,
-              height: 16,
-              borderRadius: 4,
-              borderWidth: 1.5,
-              borderColor: ink,
-              backgroundColor: isDone ? ink : 'rgba(0, 0, 0, 0)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              backgroundColor: ink,
+              borderRadius: 999,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
             }}
           >
-            {isDone ? <TextWidget text="✓" style={{ fontSize: 9, color: baseColor }} /> : null}
+            <TextWidget text="+ Write Note" style={{ fontSize: 9, fontWeight: 'bold', color: baseColor }} />
           </FlexWidget>
+          <SvgWidget svg={buildCurledCornerSvg(foldColor)} style={{ width: 22, height: 22 }} />
         </FlexWidget>
-
-        <FlexWidget style={{ flex: 1, width: 'match_parent', justifyContent: 'flex-start' }}>
-          <TextWidget
-            text={parseChecklistLine(titleLine).text || titleLine}
-            maxLines={previewLines.length > 0 ? 1 : 3}
-            style={{
-              fontSize: Math.round(11.5 * sizeScale),
-              fontWeight: 'bold',
-              fontFamily,
-              color: ink,
-              marginBottom: 2,
-            }}
-          />
-          {paperStyle === 'lined' ? (
-            <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
-          ) : null}
-          {previewLines.map((ln, idx) => {
-            const parsed = parseChecklistLine(ln);
-            return (
-              <FlexWidget key={`sm-ln-${idx}`} style={{ width: 'match_parent', marginTop: 1 }}>
-                <TextWidget
-                  text={parsed.checked ? `✓ ${parsed.text}` : `• ${parsed.text}`}
-                  maxLines={1}
-                  style={{
-                    fontSize: Math.round(9.5 * sizeScale),
-                    fontWeight: weight,
-                    fontFamily,
-                    color: ink,
-                  }}
-                />
-                {paperStyle === 'lined' ? (
-                  <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
-                ) : null}
-              </FlexWidget>
-            );
-          })}
-        </FlexWidget>
-
-        {paperStyle === 'curled' ? (
-          <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -10, marginRight: -10 }}>
-            <SvgWidget svg={buildCurledCornerSvg(foldColor)} style={{ width: 18, height: 18 }} />
-          </FlexWidget>
-        ) : null}
       </FlexWidget>
     );
   }
 
-  /* ==================== Medium / Large Mode (~3x2 / 4x2) ==================== */
-  const checklistLines = rawLines.length > 0 ? rawLines.slice(0, 6) : ['Empty sticky note'];
+  const isDone = Number(note.is_done) === 1;
+  const rawLines = String(note.content || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const displayLines = rawLines.length > 0 ? rawLines.slice(0, isCompact ? 4 : 6) : ['Tap + Edit to add text'];
 
   return (
     <FlexWidget
@@ -299,33 +227,33 @@ export function StickyNoteWidget({
         width: 'match_parent',
         backgroundColor: bg,
         borderRadius: roundness,
-        padding: 12,
+        padding: isCompact ? 11 : 13,
         flexDirection: 'column',
         justifyContent: 'space-between',
         borderWidth: 1,
-        borderColor: 'rgba(15, 23, 42, 0.12)',
+        borderColor: 'rgba(15, 23, 42, 0.14)',
       }}
     >
-      {renderTopDecoration()}
+      {renderTopHeaderDecor()}
 
-      {/* Top Strip: Badge / Paperclip + Master Done Toggle */}
+      {/* Header Row: Tag / Paperclip + Master Done Box */}
       <FlexWidget
         style={{
           width: 'match_parent',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: 6,
+          marginBottom: 5,
         }}
       >
         <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
           {paperStyle === 'paperclip' ? (
-            <SvgWidget svg={buildPaperclipSvg()} style={{ width: 16, height: 16 }} />
+            <SvgWidget svg={buildPaperclipSvg()} style={{ width: 15, height: 15 }} />
           ) : null}
           <TextWidget
-            text={paperStyle === 'lined' ? 'LINED NOTEPAD' : 'STICKY NOTE'}
+            text={paperStyle === 'lined' ? 'NOTEPAD' : 'PINNED NOTE'}
             style={{
-              fontSize: 9.5,
+              fontSize: 8.5,
               fontWeight: 'bold',
               color: ink,
               marginLeft: paperStyle === 'paperclip' ? 4 : 0,
@@ -339,7 +267,7 @@ export function StickyNoteWidget({
             width: 18,
             height: 18,
             borderRadius: 5,
-            borderWidth: 1.5,
+            borderWidth: 1.6,
             borderColor: ink,
             backgroundColor: isDone ? ink : 'rgba(0, 0, 0, 0)',
             alignItems: 'center',
@@ -350,8 +278,10 @@ export function StickyNoteWidget({
         </FlexWidget>
       </FlexWidget>
 
-      {/* Interactive Checklist Body */}
+      {/* Body with Ruled Lines & Interactive Checkboxes */}
       <FlexWidget
+        clickAction="OPEN_URI"
+        clickActionData={{ uri: 'amgfocusflow://quick/sticky' }}
         style={{
           flex: 1,
           width: 'match_parent',
@@ -359,7 +289,8 @@ export function StickyNoteWidget({
           justifyContent: 'flex-start',
         }}
       >
-        {checklistLines.map((line, i) => {
+        <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
+        {displayLines.map((line, i) => {
           const parsed = parseChecklistLine(line);
           return (
             <FlexWidget key={`sn-row-${i}`} style={{ width: 'match_parent', flexDirection: 'column' }}>
@@ -370,31 +301,31 @@ export function StickyNoteWidget({
                   width: 'match_parent',
                   flexDirection: 'row',
                   alignItems: 'center',
-                  paddingVertical: 2,
+                  paddingVertical: isCompact ? 2.5 : 3.5,
                 }}
               >
                 <FlexWidget
                   style={{
-                    width: 14,
-                    height: 14,
-                    borderRadius: 4,
-                    borderWidth: 1.3,
+                    width: 13,
+                    height: 13,
+                    borderRadius: 3.5,
+                    borderWidth: 1.4,
                     borderColor: ink,
                     backgroundColor: parsed.checked ? ink : 'rgba(0, 0, 0, 0)',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginRight: 7,
+                    marginRight: 6,
                   }}
                 >
                   {parsed.checked ? (
-                    <TextWidget text="✓" style={{ fontSize: 8.5, color: baseColor }} />
+                    <TextWidget text="✓" style={{ fontSize: 8, color: baseColor }} />
                   ) : null}
                 </FlexWidget>
                 <TextWidget
                   text={parsed.text || line}
                   maxLines={rawLines.length === 1 ? 4 : 1}
                   style={{
-                    fontSize: Math.round((rawLines.length === 1 ? 12 : 11) * sizeScale),
+                    fontSize: Math.round((rawLines.length === 1 ? 12.5 : 11) * sizeScale),
                     fontWeight: weight,
                     fontFamily,
                     color: ink,
@@ -402,46 +333,35 @@ export function StickyNoteWidget({
                   }}
                 />
               </FlexWidget>
-              {paperStyle === 'lined' ? (
-                <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
-              ) : null}
+              <SvgWidget svg={buildLinedRuleSvg(ink)} style={{ width: 'match_parent', height: 1 }} />
             </FlexWidget>
           );
         })}
       </FlexWidget>
 
-      {/* Footer: Status + Quick + Edit Action + Optional Curled Corner */}
+      {/* Footer: Edit Pill + Bold Curled Paper Corner */}
       <FlexWidget
         style={{
           width: 'match_parent',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginTop: 4,
+          marginTop: 5,
         }}
       >
-        <TextWidget
-          text={isDone ? 'Completed' : 'AMG Focus Flow'}
-          style={{ fontSize: 8.5, fontWeight: 'bold', color: ink }}
-        />
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: 'amgfocusflow://quick/sticky' }}
-            style={{
-              backgroundColor: ink,
-              borderRadius: 999,
-              paddingHorizontal: 9,
-              paddingVertical: 3,
-              marginRight: paperStyle === 'curled' ? 6 : 0,
-            }}
-          >
-            <TextWidget text="+ Edit" style={{ fontSize: 8.5, fontWeight: 'bold', color: baseColor }} />
-          </FlexWidget>
-          {paperStyle === 'curled' ? (
-            <SvgWidget svg={buildCurledCornerSvg(foldColor)} style={{ width: 20, height: 20 }} />
-          ) : null}
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'amgfocusflow://quick/sticky' }}
+          style={{
+            backgroundColor: ink,
+            borderRadius: 999,
+            paddingHorizontal: 9,
+            paddingVertical: 3.5,
+          }}
+        >
+          <TextWidget text="+ Edit" style={{ fontSize: 8.5, fontWeight: 'bold', color: baseColor }} />
         </FlexWidget>
+        <SvgWidget svg={buildCurledCornerSvg(foldColor)} style={{ width: 22, height: 22 }} />
       </FlexWidget>
     </FlexWidget>
   );

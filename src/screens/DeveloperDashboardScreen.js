@@ -22,6 +22,7 @@ import { CLOUD_MODES, CLOUD_MODE_LABELS } from '../config/cloudConfig';
 import { useApp } from '../context/AppContext';
 import {
   getSyncSummary,
+  pushDeveloperCredentialsToSheet,
   saveCloudConfig,
   syncNow,
   testCloudConnection,
@@ -179,6 +180,13 @@ export default function DeveloperDashboardScreen() {
       saveSettingValue('dev_initial_trigger_step', String(selectedTriggerStep)),
       saveSettingValue('dev_trigger_step', String(selectedTriggerStep)),
     ]);
+    pushDeveloperCredentialsToSheet({
+      email: devSession.email,
+      username: devSession.username || '',
+      role: devSession.role,
+      puzzle_code: newPuzzleCode.trim(),
+      reveal_key: newRevealKey.trim(),
+    }).catch(() => {});
     Alert.alert('Security Updated', 'Reveal passkey, puzzle code & initial secret hotspot saved.');
   };
 

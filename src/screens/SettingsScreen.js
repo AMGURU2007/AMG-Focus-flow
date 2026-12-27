@@ -571,7 +571,7 @@ export default function SettingsScreen({ navigation }) {
           <GroupHeader
             icon="layers-outline"
             title="3. Focus Tracks & Targets"
-            subtitle="Edit 80h Internship, Degree, ML & hydration goals"
+            subtitle="Edit your focus tracks, targets & daily hydration goals"
             theme={theme}
             rightNode={
               <TouchableOpacity
@@ -871,8 +871,8 @@ export default function SettingsScreen({ navigation }) {
         <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>
           <GroupHeader
             icon="shield-checkmark-outline"
-            title="5. Data, Backup & Security"
-            subtitle="100% offline SQLite · 80h CSV export · JSON workspace backup"
+            title="5. Security & Account"
+            subtitle="100% offline SQLite · biometric app lock · account removal"
             theme={theme}
           />
 
@@ -888,40 +888,6 @@ export default function SettingsScreen({ navigation }) {
               onValueChange={handleToggleBiometric}
               theme={theme}
             />
-          </View>
-
-          <NeuButton
-            size="sm"
-            theme={theme}
-            onPress={handleExportCsv}
-            style={{ marginBottom: 8 }}
-          >
-            <Ionicons name="document-attach-outline" size={15} color={theme.accent} />
-            <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
-              Export Monthly 80h CSV Timesheet
-            </Text>
-          </NeuButton>
-
-          <View style={styles.rowGap}>
-            <NeuButton
-              size="sm"
-              theme={theme}
-              onPress={handleExportBackup}
-              style={{ flex: 1 }}
-            >
-              <Ionicons name="download-outline" size={15} color={theme.accent} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>Backup JSON</Text>
-            </NeuButton>
-
-            <NeuButton
-              size="sm"
-              theme={theme}
-              onPress={handleImportBackup}
-              style={{ flex: 1 }}
-            >
-              <Ionicons name="cloud-upload-outline" size={15} color={theme.accent} />
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>Restore JSON</Text>
-            </NeuButton>
           </View>
 
           <TouchableOpacity

@@ -77,7 +77,7 @@ const DEFAULT_SETTINGS = {
   companion_id: 'study_book',
   smiley_mood: 'happy',
   widget_config_json: '{"showTimer":true,"showRing":true,"showTasks":true,"showScreenTime":true,"showStreak":true,"showStickyBtn":true}',
-  sticky_widget_style_json: '{"color":"#FEF08A","fontStyle":"bold","size":"medium","sizePreset":"small_2x2","transparency":"frosted","roundness":"rounded"}',
+  sticky_widget_style_json: '{"color":"#FEF08A","fontStyle":"handwritten","size":"medium","sizePreset":"small_2x2","paperStyle":"pushpin","transparency":"solid","roundness":"rounded"}',
   schedule_mode: 'NORMAL',
   schedule_mode_meta_json: '{"durationDays":7,"subjects":[]}',
   distraction_apps_json: '[{"name":"Instagram","minutes":0},{"name":"Games","minutes":0},{"name":"YouTube","minutes":0}]',
@@ -518,6 +518,17 @@ export async function initDatabase() {
       await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_trigger_step', '1']);
       await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_initial_trigger_step', '1']);
       await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_reset_v111', '1']);
+    }
+
+    // Notice: if an old `sticky_widget_style_json` used muddy frosted transparency, upgrade to crisp solid paper
+    const v321Fix = await db.getFirstAsync(
+      'SELECT value FROM app_settings WHERE key = ?;',
+      ['widget_v321_solid_fix']
+    );
+    if (v321Fix?.value !== '1') {
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['widget_template_id', 'classic']);
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['sticky_widget_style_json', '{"color":"#FEF08A","fontStyle":"handwritten","size":"medium","sizePreset":"small_2x2","paperStyle":"pushpin","transparency":"solid","roundness":"rounded"}']);
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['widget_v321_solid_fix', '1']);
     }
 
     // One-time v3.20 recovery: clear any stuck developer trigger lockout & reset to Stage 1 (App Logo)

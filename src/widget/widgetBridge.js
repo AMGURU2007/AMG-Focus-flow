@@ -155,6 +155,7 @@ export const DEFAULT_WIDGET_CONFIG = {
   customWidthPct: 100,
   customHeightDp: 200,
   blockOrder: DEFAULT_WIDGET_BLOCK_ORDER,
+  customWidgetIconUri: '',
   opacity: 0.86,
   cornerRadius: 26,
   customAccent: '',

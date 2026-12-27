@@ -3,6 +3,7 @@ import {
   Alert,
   Animated,
   Easing,
+  Image,
   ImageBackground,
   PanResponder,
   Platform,
@@ -183,21 +184,29 @@ function MiniRingPreview({ ratio = 0.53, color = '#FF5A36', trackBg = '#DCE2EC',
   );
 }
 
-function AnimatedSmileyPreview({ accent = '#FF5A36', mood = 'happy', companionId = 'study_book', state = 'idle', onTap }) {
+function AnimatedSmileyPreview({ accent = '#FF5A36', mood = 'happy', companionId = 'study_book', customIconUri = '', state = 'idle', onTap }) {
   const caption = mood === 'heart' ? '❤️ Yay!' : mood === 'sad' ? '😢 Missed' : state === 'focus' ? '⚡ Focus' : '😊 Ready';
   const captionCol = mood === 'heart' ? '#E11D48' : mood === 'sad' ? '#0284C7' : '#64748B';
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onTap} style={{ alignItems: 'center' }}>
-      <CompanionMascot
-        companionId={companionId}
-        mood={mood}
-        state={state}
-        accent={accent}
-        size={44}
-        showPulseRing={state === 'focus'}
-        onPress={onTap}
-      />
+      {customIconUri ? (
+        <Image
+          source={{ uri: customIconUri }}
+          resizeMode="cover"
+          style={{ width: 42, height: 42, borderRadius: 12, borderWidth: 1, borderColor: accent }}
+        />
+      ) : (
+        <CompanionMascot
+          companionId={companionId}
+          mood={mood}
+          state={state}
+          accent={accent}
+          size={44}
+          showPulseRing={state === 'focus'}
+          onPress={onTap}
+        />
+      )}
       <Text style={{ fontSize: 8.5, fontWeight: '800', color: captionCol, marginTop: -1 }}>
         {caption}
       </Text>
@@ -431,6 +440,51 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
     if (surfaceStyle === 'custom_photo') {
       setSurfaceStyle('frosted');
     }
+  };
+
+  // Optional custom image inside the Widget Companion Icon slot (strictly size-checked <= 500 KB!)
+  const MAX_WIDGET_ICON_BYTES = 500 * 1024;
+  const handlePickCustomWidgetIcon = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Photo Access Needed', 'Allow gallery access to choose a custom widget icon image.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.65,
+      });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      const asset = res.assets[0];
+      const info = await FileSystem.getInfoAsync(asset.uri, { size: true });
+      const sizeBytes = Number(info?.size || asset.fileSize || 0);
+      if (sizeBytes > MAX_WIDGET_ICON_BYTES) {
+        const kb = Math.round(sizeBytes / 1024);
+        Alert.alert(
+          'Image Too Large',
+          `This image is ${kb} KB (max 500 KB to keep widget RAM & storage ultra-low). Please pick a smaller image or tighter crop.`
+        );
+        return;
+      }
+      const dest = `${FileSystem.documentDirectory}widget_icon_custom_${Date.now()}.jpg`;
+      await FileSystem.copyAsync({ from: asset.uri, to: dest });
+      setConfig((p) => ({ ...p, customWidgetIconUri: dest }));
+      showToast(`Custom widget icon set (${Math.max(1, Math.round(sizeBytes / 1024))} KB)!`);
+    } catch {
+      Alert.alert('Image Not Suitable', 'Could not use that image. Try a standard JPG or PNG under 500 KB.');
+    }
+  };
+
+  const handleRemoveCustomWidgetIcon = async () => {
+    const oldUri = config.customWidgetIconUri;
+    setConfig((p) => ({ ...p, customWidgetIconUri: '' }));
+    if (oldUri) {
+      await FileSystem.deleteAsync(oldUri, { idempotent: true }).catch(() => {});
+    }
+    showToast('Custom widget icon removed');
   };
 
   const accent = (config.customAccent || theme.accent || '#FF5A36').slice(0, 7);
@@ -677,6 +731,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
             accent={accent}
             mood={previewMood}
             companionId={companionId}
+            customIconUri={config.customWidgetIconUri || ''}
             state={isTimerRunning ? 'focus' : 'idle'}
             onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
           />
@@ -838,6 +893,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
               accent={accent}
               mood={previewMood}
               companionId={companionId}
+              customIconUri={config.customWidgetIconUri || ''}
               state={isTimerRunning ? 'focus' : 'idle'}
               onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
             />
@@ -947,6 +1003,7 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
               accent={accent}
               mood={previewMood}
               companionId={companionId}
+              customIconUri={config.customWidgetIconUri || ''}
               state={isTimerRunning ? 'focus' : 'idle'}
               onTap={() => setPreviewMood((m) => (m === 'happy' ? 'heart' : m === 'heart' ? 'sad' : 'happy'))}
             />
@@ -1470,6 +1527,56 @@ export default function WidgetStudioScreen({ navigation, route, widgetConfigMode
           <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 8 }}>
             Includes Birds, Flowers, Banyan/Coconut/Banana/Palmyra Trees & Temple Gopuram!
           </Text>
+
+          {/* Optional Custom Image for Widget Icon Slot (strict <= 500 KB check!) */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              backgroundColor: config.customWidgetIconUri ? theme.accentSoft : theme.trackBg,
+              borderRadius: 14,
+              padding: 9,
+              marginBottom: 9,
+              borderWidth: 1,
+              borderColor: config.customWidgetIconUri ? theme.accent : theme.accentBorderRecessed,
+            }}
+          >
+            {config.customWidgetIconUri ? (
+              <Image
+                source={{ uri: config.customWidgetIconUri }}
+                style={{ width: 38, height: 38, borderRadius: 10 }}
+              />
+            ) : (
+              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.surfaceElevated, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="image-outline" size={18} color={theme.accent} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>
+                Custom Widget Icon Image
+              </Text>
+              <Text style={{ fontSize: 9.5, color: theme.textMuted }}>
+                Max 500 KB · 1:1 crop · auto-rejected if too large
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={handlePickCustomWidgetIcon}
+              style={{ backgroundColor: theme.accent, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>
+                {config.customWidgetIconUri ? 'Change' : 'Upload'}
+              </Text>
+            </TouchableOpacity>
+            {config.customWidgetIconUri ? (
+              <TouchableOpacity
+                onPress={handleRemoveCustomWidgetIcon}
+                style={{ backgroundColor: 'rgba(239,68,68,0.14)', padding: 6, borderRadius: 999 }}
+              >
+                <Ionicons name="trash-outline" size={13} color="#EF4444" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 9 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {COMPANION_CATEGORIES.map((cat) => {

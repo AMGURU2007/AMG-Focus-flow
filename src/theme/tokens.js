@@ -259,10 +259,10 @@ export const BASE_SURFACE_MODES = [
 export const COCKPIT_MODES = [
   {
     key: 'internship',
-    name: '80h Internship & Deep Work',
+    name: 'Deep Work & Focus',
     short: 'Deep Work',
-    icon: 'hardware-chip-outline',
-    subtitle: 'Hero track timer, Top-3 MITs, Now→Next timeline, Water bar & Heatmap',
+    icon: 'flash-outline',
+    subtitle: 'Hero focus timer, Top-3 MITs, Now→Next timeline, Water bar & Heatmap',
   },
   {
     key: 'student',

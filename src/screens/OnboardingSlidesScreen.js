@@ -25,7 +25,7 @@ const SLIDES = [
   {
     key: 'focus',
     headline: 'Own your focus blocks',
-    subtitle: 'Track internship hours, studies, and projects in one place.',
+    subtitle: 'Track studies, work, daily goals, and deep focus in one place.',
   },
   {
     key: 'tasks_notes',

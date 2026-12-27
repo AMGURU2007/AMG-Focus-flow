@@ -768,8 +768,74 @@ export async function syncNow(overrideConfig = null) {
 }
 
 /**
- * Automatic background sync for pending `user_registry` rows only.
- * Never throws; retries silently on launch, AppState 'active', and every 60s.
+ * Event-driven sync for developer credential updates (SHA-256 hash ONLY — never plaintext!).
+ * Safely no-ops if offline or if the Sheet's Code.gs does not yet implement `upsert_dev`.
+ */
+export async function pushDeveloperCredentialsToSheet(payload = {}) {
+  try {
+    await clearStaleCloudAuthToken();
+    const cfg = await getCloudConfig();
+    if (!isCloudSyncConfigured(cfg)) return { ok: false, skipped: true };
+    if (
+      cfg.mode !== CLOUD_MODES.GOOGLE_APPS_SCRIPT &&
+      !isGoogleAppsScriptUrl(cfg.endpointUrl)
+    ) {
+      return { ok: false, skipped: true };
+    }
+    const devRow = {
+      email: String(payload.email || '').trim().toLowerCase(),
+      username: String(payload.username || '').trim().toLowerCase(),
+      password_hash: String(payload.password_hash || ''),
+      role: String(payload.role || 'OWNER'),
+      puzzle_code: String(payload.puzzle_code || ''),
+      reveal_key: String(payload.reveal_key || ''),
+      updated_at: String(Date.now()),
+    };
+    const { res, parsed } = await appsScriptPost(cfg.endpointUrl, {
+      action: 'upsert_dev',
+      developer: devRow,
+      ...devRow,
+    });
+    if (res.ok && parsed.ok) {
+      return { ok: true, data: parsed.data };
+    }
+    return { ok: false, reason: `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'dev_sync_failed' };
+  }
+}
+
+/**
+ * Pulls latest developer credentials (SHA-256 hashes only) when opening Developer Login.
+ * Never runs on idle app launch (0 idle background data!).
+ */
+export async function pullDeveloperCredentialsFromSheet() {
+  try {
+    await clearStaleCloudAuthToken();
+    const cfg = await getCloudConfig();
+    if (!isCloudSyncConfigured(cfg)) return { ok: false, skipped: true };
+    if (
+      cfg.mode !== CLOUD_MODES.GOOGLE_APPS_SCRIPT &&
+      !isGoogleAppsScriptUrl(cfg.endpointUrl)
+    ) {
+      return { ok: false, skipped: true };
+    }
+    const { res, parsed } = await appsScriptGet(cfg.endpointUrl, 'list_devs');
+    if (!res.ok || parsed.nonJson) return { ok: false };
+    const list = Array.isArray(parsed.data?.developers)
+      ? parsed.data.developers
+      : Array.isArray(parsed.data?.data)
+        ? parsed.data.data
+        : [];
+    return { ok: true, developers: list };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Strictly event-driven sync for PENDING `user_registry` rows ONLY.
+ * ZERO idle background polling (0 bytes when no pending profile changes exist!).
  */
 export async function syncPendingUsersToSheet(force = false) {
   try {
@@ -793,32 +859,27 @@ export async function syncPendingUsersToSheet(force = false) {
 export function startAutoSyncListener(onSynced) {
   let active = true;
 
-  const trySync = async (isLaunch = false) => {
+  const trySyncIfPending = async () => {
     if (!active) return;
-    const res = await syncPendingUsersToSheet(isLaunch);
+    // STRICTLY checks local SQLite first: if 0 PENDING rows, makes ZERO network requests!
+    const res = await syncPendingUsersToSheet(false);
     if (res?.ok && !res?.skipped && typeof onSynced === 'function') {
       onSynced(res);
     }
   };
 
-  // 1. Immediately on app launch
-  trySync(true).catch(() => {});
+  // 1. Only push if there are genuinely unsynced local rows on launch
+  trySyncIfPending().catch(() => {});
 
-  // 2. Every AppState -> 'active' transition when PENDING rows exist
+  // 2. Retry ONLY when returning to foreground AND PENDING rows exist (no 60s timer loop!)
   const sub = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
-      trySync(false).catch(() => {});
+      trySyncIfPending().catch(() => {});
     }
   });
-
-  // 3. Auto-retry every 60 seconds while online if PENDING rows remain
-  const intervalId = setInterval(() => {
-    trySync(false).catch(() => {});
-  }, 60000);
 
   return () => {
     active = false;
     sub?.remove?.();
-    clearInterval(intervalId);
   };
 }

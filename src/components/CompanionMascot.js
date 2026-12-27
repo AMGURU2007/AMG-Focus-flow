@@ -6,20 +6,31 @@ import { getCompanionImageAsset } from '../assets/companionAssets';
 import { buildCompanionSvg } from '../services/companionSvgFactory';
 
 /**
- * 60fps Action-Reactive Companion Mascot
- * Renders crisp transparent 256px 3D user-uploaded assets when available,
- * with pure SVG vector fallback for `focus_owl` and `zen_lotus`.
- * Ultra-light native-driver Animated loops (0 extra native modules, 0 RAM bloat):
- *   - `dance`     : joyful side-to-side bounce + playful tilt + micro scale pop
- *   - `celebrate` : energetic jump + scale pop
- *   - `focus`     : steady floating bob + focused tilt rhythm + pulsing aura
- *   - `thinking`  : curious gentle tilt + slow hover bob
- *   - `sad`       : gentle comforting droop
- *   - `break`     : serene slow breathing pulse
- *   - `idle`      : soft calm living hover
+ * Trees, flowers, temple architecture, and sacred heritage figures stay calm,
+ * upright, and dignified (zero wild tilting or bouncing). Only playful mascots
+ * and birds perform gentle motion unless explicitly in a celebration popup.
  */
+const CALM_STATIC_COMPANIONS = new Set([
+  'banyan_tree',
+  'coconut_tree',
+  'banana_tree',
+  'palm_tree',
+  'zen_lotus',
+  'lotus_stem',
+  'lotus_pond',
+  'sunflower',
+  'jasmine',
+  'red_rose',
+  'temple_gopuram',
+  'saraswati',
+  'krishna',
+  'murugan',
+  'custom_dp',
+]);
+
 function CompanionMascotBase({
   companionId = 'study_book',
+  customDpUri = '',
   mood = 'happy',
   state = 'idle',
   accent = '#FF5A36',
@@ -34,7 +45,10 @@ function CompanionMascotBase({
   const danceX = useRef(new Animated.Value(0)).current;
   const danceScale = useRef(new Animated.Value(1)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
-  const ringScale = useRef(new Animated.Value(0.95)).current;
+  const ringScale = useRef(new Animated.Value(0.96)).current;
+
+  const isCalm = CALM_STATIC_COMPANIONS.has(String(companionId || '').toLowerCase());
+  const isCustomDp = String(companionId || '').toLowerCase() === 'custom_dp' && Boolean(customDpUri);
 
   const effState =
     mood === 'sad'
@@ -54,113 +68,101 @@ function CompanionMascotBase({
     danceScale.stopAnimation();
     ringScale.stopAnimation();
 
+    floatY.setValue(0);
+    tilt.setValue(0);
     danceX.setValue(0);
     danceScale.setValue(1);
+    ringScale.setValue(0.96);
+
+    // Trees, flowers, temple, heritage figures & custom DP remain serene and stable!
+    if (isCalm && effState !== 'celebrate' && effState !== 'dance') {
+      if (showPulseRing && effState === 'focus') {
+        const calmLoop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(ringScale, { toValue: 1.07, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(ringScale, { toValue: 0.96, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          ])
+        );
+        calmLoop.start();
+        return () => calmLoop.stop();
+      }
+      return undefined;
+    }
 
     let loop;
-    if (effState === 'dance') {
+    if (effState === 'dance' && !isCalm) {
       loop = Animated.loop(
         Animated.sequence([
           Animated.parallel([
-            Animated.timing(floatY, { toValue: -8, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-            Animated.timing(danceX, { toValue: 4, duration: 220, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: 1, duration: 220, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(danceScale, { toValue: 1.07, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: -6, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(danceX, { toValue: 3, duration: 260, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(tilt, { toValue: 0.55, duration: 260, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
           Animated.parallel([
-            Animated.timing(floatY, { toValue: 0, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-            Animated.timing(danceX, { toValue: 0, duration: 210, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: 0, duration: 210, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(danceScale, { toValue: 0.96, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: 0, duration: 240, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            Animated.timing(danceX, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(tilt, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
           Animated.parallel([
-            Animated.timing(floatY, { toValue: -8, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-            Animated.timing(danceX, { toValue: -4, duration: 220, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: -1, duration: 220, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(danceScale, { toValue: 1.07, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: -6, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(danceX, { toValue: -3, duration: 260, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(tilt, { toValue: -0.55, duration: 260, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
           Animated.parallel([
-            Animated.timing(floatY, { toValue: 0, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-            Animated.timing(danceX, { toValue: 0, duration: 210, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: 0, duration: 210, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(danceScale, { toValue: 1, duration: 210, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: 0, duration: 240, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            Animated.timing(danceX, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(tilt, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
         ])
       );
-    } else if (effState === 'celebrate') {
+    } else if (effState === 'celebrate' || effState === 'dance') {
+      // Gentle upright joyful pop (no crooked rocking on calm icons/trees!)
       loop = Animated.loop(
         Animated.sequence([
-          Animated.parallel([
-            Animated.timing(floatY, { toValue: -7, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: 0.85, duration: 250, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          ]),
-          Animated.parallel([
-            Animated.timing(floatY, { toValue: 0, duration: 250, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: -0.85, duration: 250, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          ]),
-        ])
-      );
-    } else if (effState === 'thinking') {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.parallel([
-            Animated.timing(floatY, { toValue: -3.5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: 0.65, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          ]),
-          Animated.parallel([
-            Animated.timing(floatY, { toValue: 0.5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: -0.35, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          ]),
+          Animated.timing(floatY, { toValue: -4, duration: 360, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(floatY, { toValue: 0, duration: 360, easing: Easing.in(Easing.quad), useNativeDriver: true }),
         ])
       );
     } else if (effState === 'focus') {
       loop = Animated.loop(
         Animated.parallel([
           Animated.sequence([
-            Animated.timing(floatY, { toValue: -4.2, duration: 950, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(floatY, { toValue: 0.5, duration: 950, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: -2.2, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(floatY, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
           Animated.sequence([
-            Animated.timing(tilt, { toValue: 0.45, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(tilt, { toValue: -0.45, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(ringScale, { toValue: 1.09, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(ringScale, { toValue: 0.96, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           ]),
-          Animated.sequence([
-            Animated.timing(ringScale, { toValue: 1.13, duration: 950, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-            Animated.timing(ringScale, { toValue: 0.96, duration: 950, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          ]),
+        ])
+      );
+    } else if (effState === 'thinking') {
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(floatY, { toValue: -2, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          Animated.timing(floatY, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
         ])
       );
     } else if (effState === 'sad') {
       loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(floatY, { toValue: 2.5, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(floatY, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ])
-      );
-    } else if (effState === 'break') {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(ringScale, { toValue: 1.16, duration: 3600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(ringScale, { toValue: 0.92, duration: 3600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ])
-      );
-    } else {
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(floatY, { toValue: -2.6, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          Animated.timing(floatY, { toValue: 1.5, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
           Animated.timing(floatY, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
         ])
       );
+    } else {
+      // Calm idle — subtle upright living hover for mascots, still for trees/flowers/heritage
+      return undefined;
     }
 
     loop.start();
     return () => loop.stop();
-  }, [effState, floatY, tilt, danceX, danceScale, ringScale]);
+  }, [effState, isCalm, showPulseRing, floatY, tilt, danceX, danceScale, ringScale]);
 
-  const imgSource = useMemo(
-    () => getCompanionImageAsset(companionId, effState, mood),
-    [companionId, effState, mood]
-  );
+  const imgSource = useMemo(() => {
+    if (isCustomDp) return { uri: customDpUri };
+    return getCompanionImageAsset(companionId, effState, mood);
+  }, [isCustomDp, customDpUri, companionId, effState, mood]);
 
   const xml = useMemo(
     () =>
@@ -178,7 +180,7 @@ function CompanionMascotBase({
 
   const rotate = tilt.interpolate({
     inputRange: [-1, 1],
-    outputRange: ['-8deg', '8deg'],
+    outputRange: ['-6deg', '6deg'],
   });
 
   const moodOverlayEmoji =
@@ -195,8 +197,8 @@ function CompanionMascotBase({
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     Animated.sequence([
-      Animated.spring(pressScale, { toValue: 0.84, useNativeDriver: true, speed: 50 }),
-      Animated.spring(pressScale, { toValue: 1.1, useNativeDriver: true, friction: 3, tension: 180 }),
+      Animated.spring(pressScale, { toValue: 0.88, useNativeDriver: true, speed: 50 }),
+      Animated.spring(pressScale, { toValue: 1.06, useNativeDriver: true, friction: 4, tension: 180 }),
       Animated.spring(pressScale, { toValue: 1, useNativeDriver: true, friction: 5 }),
     ]).start();
     onPress?.();
@@ -214,7 +216,7 @@ function CompanionMascotBase({
               height: size + 8,
               borderRadius: (size + 8) / 2,
               borderColor: accent,
-              opacity: effState === 'focus' || effState === 'celebrate' || effState === 'dance' ? 0.55 : 0.22,
+              opacity: effState === 'focus' || effState === 'celebrate' || effState === 'dance' ? 0.5 : 0.22,
               transform: [{ scale: ringScale }],
             },
           ]}
@@ -227,6 +229,8 @@ function CompanionMascotBase({
           height: size,
           alignItems: 'center',
           justifyContent: 'center',
+          borderRadius: isCustomDp ? size / 2 : 0,
+          overflow: isCustomDp ? 'hidden' : 'visible',
           transform: [
             { translateX: danceX },
             { translateY: floatY },
@@ -238,9 +242,9 @@ function CompanionMascotBase({
         {imgSource ? (
           <Image
             source={imgSource}
-            resizeMode="contain"
+            resizeMode={isCustomDp ? 'cover' : 'contain'}
             fadeDuration={0}
-            style={{ width: size, height: size }}
+            style={{ width: size, height: size, borderRadius: isCustomDp ? size / 2 : 0 }}
           />
         ) : (
           <SvgXml xml={xml} width={size} height={size} />
@@ -254,8 +258,6 @@ function CompanionMascotBase({
     </>
   );
 
-  // When no `onPress` is supplied, render a non-intercepting View so parent TouchableOpacity
-  // cards (Theme Settings, Live Theme Bar, Widget Studio) ALWAYS receive taps on the icon itself!
   if (typeof onPress !== 'function') {
     return (
       <View pointerEvents="none" style={[styles.wrap, style]}>
