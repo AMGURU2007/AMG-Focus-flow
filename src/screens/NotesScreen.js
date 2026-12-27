@@ -359,30 +359,78 @@ export default function NotesScreen({ navigation }) {
       return;
     }
 
-    // Safe Expo Go fallback: real expo-audio mic metering + focus editor for keyboard mic
+    // In Expo Go, native continuous speech recognition is NOT bundled by Expo Go.
+    // Do NOT lock the microphone with audioRecorder.record() (that blocks the keyboard mic!).
+    // Focus the TextInput cleanly so the user's keyboard 🎤 mic works immediately with Bluetooth & speaker audio.
+    noteInputRef.current?.focus?.();
+    showNotice('Expo Go: tap the 🎤 mic on your keyboard to dictate live (auto-translate works!). Hands-free mic activates in the APK.');
+  };
+
+  const handleTestMicLevelInExpoGo = async () => {
+    if (isListening) {
+      await stopMic();
+      return;
+    }
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm?.granted) {
-        Alert.alert(
-          'Microphone Permission Needed',
-          'Allow microphone access to verify live Hearing... audio bars.'
-        );
+        Alert.alert('Microphone Permission Needed', 'Allow mic access to test input volume.');
         return;
       }
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await audioRecorder.prepareToRecordAsync();
       audioRecorder.record();
       meteringActiveRef.current = true;
       await activateVoiceKeepAwake();
       setIsListening(true);
-      noteInputRef.current?.focus?.();
+      showNotice('Testing mic level only (tap Stop before using keyboard mic).');
     } catch (err) {
       meteringActiveRef.current = false;
       setIsListening(false);
-      showNotice(err?.message || 'Microphone could not be started');
+      showNotice(err?.message || 'Microphone test failed');
+    }
+  };
+
+  const handleTranslateCurrentNote = async () => {
+    const raw = mergeCommittedAndInterim(committedText, liveInterimText).trim();
+    if (!raw) {
+      showNotice('Speak or type text first to translate');
+      return;
+    }
+    const dst = translateTarget === 'none' ? 'ta' : translateTarget;
+    if (translateTarget === 'none') {
+      setTranslateTarget('ta');
+      saveSettingValue('voice_translate_target', 'ta');
+    }
+    setIsTranslating(true);
+    try {
+      const tr = await translateTranscriptChunk({
+        text: raw,
+        targetLang: dst,
+        detectedLocaleHint: detectedLang,
+      });
+      if (tr?.ok && !tr?.skipped && tr.translatedText) {
+        const nextText = keepBothLangs ? `${raw}\n→ ${tr.translatedText}` : tr.translatedText;
+        setUndoStack((s) => [...s.slice(-29), committedText]);
+        setRedoStack([]);
+        setLiveInterimText('');
+        setCommittedText(nextText);
+        committedRef.current = nextText;
+        if (activeNote) {
+          editVoiceNotePage(activeNote.id, {
+            title: draftTitle || 'Untitled',
+            content: nextText,
+            mode,
+          });
+        }
+        showNotice(`Translated (${tr.sourceLang} → ${tr.targetLang})`);
+      } else if (tr?.skipped) {
+        showNotice('Already in target language');
+      } else {
+        showNotice('Offline — could not translate right now');
+      }
+    } finally {
+      setIsTranslating(false);
     }
   };
 
@@ -577,10 +625,16 @@ export default function NotesScreen({ navigation }) {
       ? theme.accent
       : theme.textSoft;
   const statusLabel = isHearing
-    ? 'Hearing...'
+    ? nativeSpeechReady
+      ? 'Hearing...'
+      : 'Mic Test: Loud'
     : isListening
-      ? 'Listening...'
-      : 'Tap Mic to speak';
+      ? nativeSpeechReady
+        ? 'Listening...'
+        : 'Mic Test Active'
+      : nativeSpeechReady
+        ? 'Tap Mic to speak'
+        : 'Expo Go · Use keyboard 🎤';
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -736,6 +790,43 @@ export default function NotesScreen({ navigation }) {
               />
             </View>
 
+            {/* Clear Expo Go notice + separate optional Mic Level Test (never locks keyboard mic!) */}
+            {!nativeSpeechReady ? (
+              <View
+                style={{
+                  marginTop: 9,
+                  backgroundColor: theme.accentSoft,
+                  borderRadius: 12,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderWidth: 1,
+                  borderColor: theme.accentBorder,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <Text style={{ flex: 1, fontSize: 10.5, fontWeight: '700', color: theme.text, lineHeight: 15 }}>
+                  Expo Go does not include native speech-to-text. Tap inside the note &amp; use your keyboard&apos;s <Text style={{ fontWeight: '800', color: theme.accent }}>🎤 mic</Text> (Bluetooth works!). Hands-free auto-typing runs in the APK.
+                </Text>
+                <TouchableOpacity
+                  onPress={handleTestMicLevelInExpoGo}
+                  style={{
+                    backgroundColor: isListening ? '#EF4444' : theme.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: isListening ? '#EF4444' : theme.accentBorder,
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ fontSize: 9.5, fontWeight: '800', color: isListening ? '#FFFFFF' : theme.text }}>
+                    {isListening ? 'Stop Test' : 'Test Mic'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
             {/* Any-Language Auto-Detect + Quick Language Switcher */}
             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
               {VOICE_LANGUAGE_MODES.map((lm) => {
@@ -835,7 +926,7 @@ export default function NotesScreen({ navigation }) {
               </ScrollView>
 
               {/* Far-Field Room & AirPods / Bluetooth Mic Profile */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
                 <Ionicons name="headset-outline" size={13} color={theme.textMuted} />
                 {VOICE_MIC_PROFILES.map((mp) => {
                   const active = micProfile === mp.id;
@@ -858,6 +949,21 @@ export default function NotesScreen({ navigation }) {
                     </TouchableOpacity>
                   );
                 })}
+                <TouchableOpacity
+                  onPress={handleTranslateCurrentNote}
+                  disabled={isTranslating}
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: '#10B981',
+                    opacity: isTranslating ? 0.6 : 1,
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>
+                    {isTranslating ? 'Translating…' : 'Translate Now'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </NeuCard>

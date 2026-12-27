@@ -194,6 +194,7 @@ export function createVoiceSessionController() {
   let restartTimer = null;
   let currentLang = 'auto';
   let detectedLocaleHint = '';
+  let languageSwitchSupported = true;
 
   const clearRestartTimer = () => {
     if (restartTimer) {
@@ -219,9 +220,11 @@ export function createVoiceSessionController() {
       androidIntentOptions.EXTRA_ENABLE_LANGUAGE_DETECTION = true;
       androidIntentOptions.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES =
         AUTO_DETECT_ALLOWED_LANGUAGES;
-      androidIntentOptions.EXTRA_ENABLE_LANGUAGE_SWITCH = 'high_precision';
-      androidIntentOptions.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES =
-        AUTO_DETECT_ALLOWED_LANGUAGES;
+      if (languageSwitchSupported) {
+        androidIntentOptions.EXTRA_ENABLE_LANGUAGE_SWITCH = 'high_precision';
+        androidIntentOptions.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES =
+          AUTO_DETECT_ALLOWED_LANGUAGES;
+      }
     }
 
     const opts = {
@@ -239,11 +242,11 @@ export function createVoiceSessionController() {
       },
     };
 
+    // Always supply a concrete starting locale so Samsung / Android recognizers never fail silently
     if (!isAuto) {
       opts.lang = modeKey;
-    } else if (detectedLocaleHint) {
-      // Pivot dynamically to the detected language across 200ms auto-restarts while keeping detection active
-      opts.lang = detectedLocaleHint;
+    } else {
+      opts.lang = detectedLocaleHint || 'en-IN';
     }
 
     return opts;
@@ -289,6 +292,10 @@ export function createVoiceSessionController() {
       }
       // Route Android communication mic (AirPods/BT SCO or far-field room AEC/NS/AGC)
       const routing = await enableVoiceMicRouting(micProfile);
+      // Give Bluetooth SCO/BLE headsets a moment to lock the audio pipe before starting STT
+      if (routing?.route === 'bluetooth') {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
       await activateVoiceKeepAwake();
       shouldKeepListening = true;
       launchNativeRecognizer(currentLang);
@@ -378,13 +385,18 @@ export function createVoiceSessionController() {
             }
             return;
           }
-          if (code === 'language-not-supported' && currentLang === 'auto' && detectedLocaleHint) {
-            // Clear unsupported auto-detected locale hint and keep going
-            detectedLocaleHint = '';
-            if (shouldKeepListening) {
-              scheduleAutoRestart(onError);
+          if (code === 'language-not-supported') {
+            if (languageSwitchSupported && currentLang === 'auto') {
+              languageSwitchSupported = false;
+              detectedLocaleHint = '';
+              if (shouldKeepListening) scheduleAutoRestart(onError);
+              return;
             }
-            return;
+            if (currentLang === 'auto' && detectedLocaleHint) {
+              detectedLocaleHint = '';
+              if (shouldKeepListening) scheduleAutoRestart(onError);
+              return;
+            }
           }
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             shouldKeepListening = false;
