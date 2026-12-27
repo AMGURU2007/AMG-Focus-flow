@@ -1,0 +1,40 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <uses-permission
+    android:name="android.permission.PACKAGE_USAGE_STATS"
+    tools:ignore="ProtectedPermissions" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+  <application>
+    <activity
+      android:name="expo.modules.usagestats.QuickWidgetOverlayActivity"
+      android:theme="@style/Theme.App.QuickOverlay"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:launchMode="singleTask"
+      android:exported="true"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="amgfocusflow" android:host="quick" />
+        <data android:scheme="amgoverlay" android:host="quick" />
+      </intent-filter>
+    </activity>
+
+    <service
+      android:name="expo.modules.usagestats.AppLimitWatcherService"
+      android:enabled="true"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
+
+    <receiver
+      android:name="expo.modules.usagestats.LearningNudgeActionReceiver"
+      android:enabled="true"
+      android:exported="false" />
+  </application>
+</manifest>

@@ -1,24 +1,157 @@
 {
   "expo": {
-    "name": "FOCUSFLOW",
-    "slug": "FOCUSFLOW",
+    "name": "AMG Focus Flow",
+    "slug": "amg-focus-flow",
+    "scheme": "amgfocusflow",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.amg.focusflow",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow AMG Focus Flow to convert speech into notes.",
+        "NSMicrophoneUsageDescription": "Allow AMG Focus Flow to access your microphone for live voice dictation."
+      }
     },
     "android": {
+      "package": "com.amg.focusflow",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.PACKAGE_USAGE_STATS"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#EEF0F4"
       }
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-notifications",
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow AMG Focus Flow to scan QR codes for Link Device."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow AMG Focus Flow to choose a custom photo background for your home-screen widget."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow AMG Focus Flow to access your microphone for voice notes."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow AMG Focus Flow to access your microphone for live voice dictation.",
+          "speechRecognitionPermission": "Allow AMG Focus Flow to convert speech into notes.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "FocusWidgetPill",
+              "label": "AMG Focus Flow · 2×1 Pill",
+              "description": "Compact One UI / iOS focus pill with timer, ring & + Add dropdown",
+              "minWidth": "110dp",
+              "minHeight": "56dp",
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "500dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
+              "widgetFeatures": "reconfigurable|configuration_optional",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "FocusWidgetCompact",
+              "label": "AMG Focus Flow · 4×2 Compact",
+              "description": "Modular timer, tasks, routines, reminders, smiley & + Add dropdown",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "500dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
+              "widgetFeatures": "reconfigurable|configuration_optional",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "FocusWidgetFull",
+              "label": "AMG Focus Flow · 4×3 Full Dashboard",
+              "description": "Full modular dashboard with tasks, routines, reminders, smiley, live graph & + Add",
+              "minWidth": "250dp",
+              "minHeight": "180dp",
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "500dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
+              "widgetFeatures": "reconfigurable|configuration_optional",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "StickyNoteWidget",
+              "label": "AMG Focus Flow · 2×2 Sticky Note",
+              "description": "Pin independent realistic paper sticky notes anywhere on your home screen",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "500dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
+              "widgetFeatures": "reconfigurable|configuration_optional",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      "./plugins/withQuickWidgetOverlay",
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#EEF0F4"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6f06b260-7c88-41ad-816f-16b49c2acf41"
+      }
     }
   }
 }

@@ -1,0 +1,958 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import NeuCard from '../components/NeuCard';
+import NeuRecessed from '../components/NeuRecessed';
+import { useApp } from '../context/AppContext';
+import {
+  exportNoteAsPdf,
+  exportNoteAsTxt,
+  exportNoteAsWordDoc,
+} from '../services/noteExportService';
+import {
+  VOICE_LANGUAGE_MODES,
+  activateVoiceKeepAwake,
+  commitFinalChunk,
+  createVoiceSessionController,
+  deactivateVoiceKeepAwake,
+  isNativeSpeechAvailable,
+  mergeCommittedAndInterim,
+  normalizeAudioMetering,
+  requestSpeechPermissions,
+} from '../services/voiceEngine';
+
+const BAR_WEIGHTS = [0.45, 0.8, 1, 0.72, 0.5];
+const HEARING_THRESHOLD = 0.16;
+
+const THINKING_FRAMEWORKS = [
+  {
+    id: 'first_principles',
+    label: '🧠 First Principles',
+    template:
+      '\n\n--- FIRST-PRINCIPLES THINKING ---\n1. Core Problem: \n2. Assumptions to Question: \n3. Fundamental Truths: \n4. Cleanest Solution: \n',
+  },
+  {
+    id: 'feynman',
+    label: '🎓 Feynman Recall',
+    template:
+      '\n\n--- FEYNMAN CONCEPT TEST ---\n• Concept Name: \n• Explain Simply (No Jargon): \n• Where My Explanation Got Fuzzy (Gap): \n• Key Example / Analogy: \n',
+  },
+  {
+    id: 'decision',
+    label: '⚖️ Decision Matrix',
+    template:
+      '\n\n--- FAST DECISION MATRIX ---\n• Goal / Constraint: \n• Option A (1st & 2nd-Order Effects): \n• Option B (1st & 2nd-Order Effects): \n• Final Call & Next Action: \n',
+  },
+  {
+    id: 'lab_bug',
+    label: '🔬 Lab / Debug Log',
+    template:
+      '\n\n--- ENGINEERING / LAB LOG ---\n• Symptom Observed: \n• Root-Cause Hypothesis: \n• Experiment / Test Run: \n• Verified Fix: \n',
+  },
+];
+
+function LiveAudioBars({ level, active, color, mutedColor }) {
+  const anims = useRef(BAR_WEIGHTS.map(() => new Animated.Value(0.18))).current;
+
+  useEffect(() => {
+    anims.forEach((anim, idx) => {
+      const target = active
+        ? Math.max(
+            0.16,
+            Math.min(1, level * BAR_WEIGHTS[idx] * 1.15 + (level >= HEARING_THRESHOLD ? 0.08 : 0))
+          )
+        : 0.16;
+      Animated.timing(anim, {
+        toValue: target,
+        duration: 90,
+        useNativeDriver: false,
+      }).start();
+    });
+  }, [level, active, anims]);
+
+  return (
+    <View style={styles.barsWrap}>
+      {anims.map((anim, idx) => (
+        <Animated.View
+          key={`bar-${idx}`}
+          style={[
+            styles.bar,
+            {
+              backgroundColor: active && level >= HEARING_THRESHOLD ? color : mutedColor,
+              height: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [4, 24],
+              }),
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+export default function NotesScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
+  const {
+    theme,
+    voiceNotes,
+    addVoiceNotePage,
+    editVoiceNotePage,
+    removeVoiceNotePage,
+    registerTourTarget,
+  } = useApp();
+
+  const [pageIndex, setPageIndex] = useState(0);
+  const [draftTitle, setDraftTitle] = useState('Untitled');
+  // Two-buffer merge state: committedText (SQLite-backed) + liveInterimText (streaming words)
+  const [committedText, setCommittedText] = useState('');
+  const [liveInterimText, setLiveInterimText] = useState('');
+  const [mode, setMode] = useState('FULL'); // 'FULL' | 'HINTS'
+  const [voiceLang, setVoiceLang] = useState('auto'); // Default: Auto (Any Language)
+  const [detectedLang, setDetectedLang] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [statusNotice, setStatusNotice] = useState('');
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
+  const nativeSpeechReady = isNativeSpeechAvailable();
+  const activeNote = voiceNotes[pageIndex] || null;
+
+  const noteInputRef = useRef(null);
+  const controllerRef = useRef(null);
+  if (!controllerRef.current) {
+    controllerRef.current = createVoiceSessionController();
+  }
+
+  const didAutoInitRef = useRef(false);
+  const modeRef = useRef(mode);
+  const activeNoteRef = useRef(activeNote);
+  const draftTitleRef = useRef(draftTitle);
+  const committedRef = useRef('');
+  const meteringActiveRef = useRef(false);
+  const noticeTimerRef = useRef(null);
+
+  modeRef.current = mode;
+  activeNoteRef.current = activeNote;
+  draftTitleRef.current = draftTitle;
+  committedRef.current = committedText;
+
+  // Real microphone metering fallback for Expo Go
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    isMeteringEnabled: true,
+  });
+  const recorderState = useAudioRecorderState(audioRecorder, 100);
+
+  // Ensure a fresh "Untitled" note page exists when opening Notes with 0 pages
+  useEffect(() => {
+    if (voiceNotes.length === 0 && !didAutoInitRef.current) {
+      didAutoInitRef.current = true;
+      addVoiceNotePage({ title: 'Untitled', content: '', mode: 'FULL' }).finally(() => {
+        didAutoInitRef.current = false;
+      });
+    }
+  }, [voiceNotes.length, addVoiceNotePage]);
+
+  // Sync draft state when switching pages
+  useEffect(() => {
+    if (!activeNote) {
+      setDraftTitle('Untitled');
+      setCommittedText('');
+      setLiveInterimText('');
+      setUndoStack([]);
+      setRedoStack([]);
+      return;
+    }
+    setDraftTitle(activeNote.title || 'Untitled');
+    setCommittedText(activeNote.content || '');
+    setLiveInterimText('');
+    setMode(activeNote.mode === 'HINTS' ? 'HINTS' : 'FULL');
+    setUndoStack([]);
+    setRedoStack([]);
+  }, [activeNote?.id]);
+
+  useEffect(() => {
+    if (voiceNotes.length > 0 && pageIndex >= voiceNotes.length) {
+      setPageIndex(voiceNotes.length - 1);
+    }
+  }, [voiceNotes.length, pageIndex]);
+
+  // Live Expo Go audio metering level
+  useEffect(() => {
+    if (!meteringActiveRef.current || !isListening) return;
+    if (recorderState?.metering != null) {
+      setAudioLevel(normalizeAudioMetering(recorderState.metering));
+    }
+  }, [recorderState?.metering, isListening]);
+
+  // Attach continuous native speech listeners with 250ms auto-restart loop
+  useEffect(() => {
+    if (!nativeSpeechReady) return undefined;
+    const detach = controllerRef.current.attachListeners({
+      onListeningChange: (active) => {
+        setIsListening(active);
+      },
+      onVolumeChange: (lvl) => {
+        setAudioLevel(lvl);
+      },
+      onLanguageDetected: (loc) => {
+        setDetectedLang(loc);
+      },
+      onInterim: (transcript) => {
+        setLiveInterimText(transcript);
+      },
+      onFinal: (finalTranscript) => {
+        const prev = committedRef.current;
+        const merged = commitFinalChunk(prev, finalTranscript, modeRef.current);
+        setUndoStack((s) => [...s.slice(-29), prev]);
+        setRedoStack([]);
+        setCommittedText(merged);
+        committedRef.current = merged;
+        setLiveInterimText('');
+        const note = activeNoteRef.current;
+        if (note) {
+          editVoiceNotePage(note.id, {
+            title: draftTitleRef.current || 'Untitled',
+            content: merged,
+            mode: modeRef.current,
+          });
+        }
+      },
+      onError: (msg) => {
+        if (msg) showNotice(msg);
+      },
+    });
+    return () => {
+      detach();
+    };
+  }, [nativeSpeechReady, editVoiceNotePage]);
+
+  // Stop mic cleanly on unmount / navigate away
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      if (meteringActiveRef.current) {
+        meteringActiveRef.current = false;
+        try {
+          audioRecorder.stop();
+        } catch {
+          // ignore
+        }
+      }
+      controllerRef.current?.stop?.();
+      deactivateVoiceKeepAwake();
+    },
+    []
+  );
+
+  const showNotice = (msg) => {
+    setStatusNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setStatusNotice(''), 2600);
+  };
+
+  const stopMic = async () => {
+    if (meteringActiveRef.current) {
+      meteringActiveRef.current = false;
+      try {
+        await audioRecorder.stop();
+      } catch {
+        // ignore
+      }
+    }
+    await controllerRef.current.stop();
+    setLiveInterimText('');
+    setIsListening(false);
+    setAudioLevel(0);
+  };
+
+  const handleToggleMic = async () => {
+    if (isListening) {
+      await stopMic();
+      return;
+    }
+
+    if (nativeSpeechReady) {
+      const perm = await requestSpeechPermissions();
+      if (!perm.granted) {
+        Alert.alert(
+          'Microphone Permission Needed',
+          'Allow microphone and speech recognition access to dictate directly into your notes.'
+        );
+        return;
+      }
+      try {
+        setDetectedLang('');
+        await controllerRef.current.start({ lang: voiceLang });
+        setIsListening(true);
+      } catch (err) {
+        setIsListening(false);
+        showNotice(err?.message || 'Could not start speech recognition');
+      }
+      return;
+    }
+
+    // Safe Expo Go fallback: real expo-audio mic metering + focus editor for keyboard mic
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm?.granted) {
+        Alert.alert(
+          'Microphone Permission Needed',
+          'Allow microphone access to verify live Hearing... audio bars.'
+        );
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      meteringActiveRef.current = true;
+      await activateVoiceKeepAwake();
+      setIsListening(true);
+      noteInputRef.current?.focus?.();
+    } catch (err) {
+      meteringActiveRef.current = false;
+      setIsListening(false);
+      showNotice(err?.message || 'Microphone could not be started');
+    }
+  };
+
+  const handleManualBodyChange = (nextText) => {
+    // User edits manually — treat current text as committed and clear interim buffer
+    if (liveInterimText) setLiveInterimText('');
+    if (nextText !== committedText) {
+      setUndoStack((s) => [...s.slice(-29), committedText]);
+      setRedoStack([]);
+    }
+    setCommittedText(nextText);
+    committedRef.current = nextText;
+    if (activeNote) {
+      editVoiceNotePage(activeNote.id, {
+        title: draftTitle || 'Untitled',
+        content: nextText,
+        mode,
+      });
+    }
+  };
+
+  const handleToggleMode = (nextMode) => {
+    setMode(nextMode);
+    if (activeNote) {
+      editVoiceNotePage(activeNote.id, { mode: nextMode });
+    }
+  };
+
+  const handleSelectVoiceLang = async (nextLang) => {
+    setVoiceLang(nextLang);
+    setDetectedLang('');
+    if (isListening && nativeSpeechReady) {
+      await controllerRef.current?.switchLanguage?.(nextLang);
+    }
+  };
+
+  const handleInsertThinkingFramework = (tpl) => {
+    const base = mergeCommittedAndInterim(committedText, liveInterimText).trimEnd();
+    const next = `${base}${tpl.template}`;
+    setUndoStack((s) => [...s.slice(-29), committedText]);
+    setRedoStack([]);
+    setLiveInterimText('');
+    setCommittedText(next);
+    committedRef.current = next;
+    if (activeNote) {
+      editVoiceNotePage(activeNote.id, {
+        title: draftTitle || 'Untitled',
+        content: next,
+        mode,
+      });
+    }
+    showNotice(`Inserted ${tpl.label}`);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r, committedText]);
+    setLiveInterimText('');
+    setCommittedText(prev);
+    committedRef.current = prev;
+    if (activeNote) editVoiceNotePage(activeNote.id, { content: prev });
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((s) => [...s, committedText]);
+    setLiveInterimText('');
+    setCommittedText(next);
+    committedRef.current = next;
+    if (activeNote) editVoiceNotePage(activeNote.id, { content: next });
+  };
+
+  const handleCopy = async () => {
+    const body = mergeCommittedAndInterim(committedText, liveInterimText).trim();
+    const full = `${(draftTitle || 'Untitled').trim()}\n\n${body}`.trim();
+    if (!body) {
+      showNotice('Note is empty');
+      return;
+    }
+    await Clipboard.setStringAsync(full);
+    showNotice('Copied to clipboard');
+  };
+
+  const handleNewPage = async () => {
+    await stopMic();
+    await addVoiceNotePage({ title: 'Untitled', content: '', mode });
+    setPageIndex(voiceNotes.length);
+  };
+
+  const handleGoPrev = async () => {
+    if (pageIndex <= 0) return;
+    await stopMic();
+    setPageIndex((i) => Math.max(0, i - 1));
+  };
+
+  const handleGoNextOrNew = async () => {
+    if (pageIndex < voiceNotes.length - 1) {
+      await stopMic();
+      setPageIndex((i) => Math.min(voiceNotes.length - 1, i + 1));
+    } else {
+      await handleNewPage();
+    }
+  };
+
+  const handleDeletePage = () => {
+    if (!activeNote) return;
+    Alert.alert(
+      'Delete Note Page?',
+      `Permanently remove "${draftTitle || 'Untitled'}" from local storage?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await stopMic();
+            await removeVoiceNotePage(activeNote.id);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleExport = async (kind) => {
+    if (!activeNote) {
+      showNotice('Create a note first');
+      return;
+    }
+    const payload = {
+      ...activeNote,
+      title: (draftTitle || 'Untitled').trim() || 'Untitled',
+      content: mergeCommittedAndInterim(committedText, liveInterimText),
+      mode,
+    };
+    try {
+      if (kind === 'pdf') await exportNoteAsPdf(payload);
+      else if (kind === 'txt') await exportNoteAsTxt(payload);
+      else await exportNoteAsWordDoc(payload);
+      showNotice(`Exported ${kind.toUpperCase()} offline`);
+    } catch (err) {
+      Alert.alert('Export Error', err?.message || 'Could not export note.');
+    }
+  };
+
+  const displayedContent = mergeCommittedAndInterim(committedText, liveInterimText);
+  const isHearing = isListening && audioLevel >= HEARING_THRESHOLD;
+  const statusDotColor = isHearing
+    ? '#10B981'
+    : isListening
+      ? theme.accent
+      : theme.textSoft;
+  const statusLabel = isHearing
+    ? 'Hearing...'
+    : isListening
+      ? 'Listening...'
+      : 'Tap Mic to speak';
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: insets.bottom + 24 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Full-screen Header */}
+          <View
+            ref={(el) => registerTourTarget('voice_notes_header', el)}
+            collapsable={false}
+            style={styles.header}
+          >
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                stopMic();
+                navigation.goBack();
+              }}
+              accessibilityLabel="Back to Home"
+              style={[
+                styles.backBtn,
+                { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={[styles.title, { color: theme.text }]}>Notes</Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.accent }}>
+                Page {voiceNotes.length === 0 ? 1 : pageIndex + 1} of {Math.max(1, voiceNotes.length)}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleNewPage}
+              accessibilityLabel="New Note Page"
+              style={[styles.newPageBtn, { backgroundColor: theme.accent }]}
+            >
+              <Ionicons name="add" size={18} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>New</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Full Notes vs Key Hints Only */}
+          <NeuRecessed theme={theme} radius={999} padding={4} style={styles.modeToggle}>
+            {[
+              { key: 'FULL', label: 'Full Notes' },
+              { key: 'HINTS', label: 'Key Hints Only' },
+            ].map((item) => {
+              const active = mode === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  onPress={() => handleToggleMode(item.key)}
+                  style={[styles.modeBtn, active && { backgroundColor: theme.accent }]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '800',
+                      color: active ? '#FFFFFF' : theme.textMuted,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </NeuRecessed>
+
+          {/* Live Mic Control Bar (No overlay / popup) */}
+          <NeuCard
+            theme={theme}
+            radius={18}
+            padding={12}
+            style={{
+              marginBottom: 10,
+              borderColor: isHearing
+                ? '#10B981'
+                : isListening
+                  ? theme.accent
+                  : theme.accentBorder,
+            }}
+          >
+            <View style={styles.micRow}>
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={handleToggleMic}
+                accessibilityLabel={isListening ? 'Stop voice typing' : 'Start voice typing'}
+                style={[
+                  styles.micBtn,
+                  { backgroundColor: isListening ? '#EF4444' : theme.accent },
+                ]}
+              >
+                <Ionicons name={isListening ? 'stop' : 'mic'} size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <View style={{ flex: 1 }}>
+                <View style={styles.statusRow}>
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {
+                        backgroundColor: statusDotColor,
+                        shadowColor: statusDotColor,
+                        shadowOpacity: isHearing ? 0.9 : 0,
+                        shadowRadius: 6,
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '800',
+                      color: isHearing
+                        ? '#10B981'
+                        : isListening
+                          ? theme.accent
+                          : theme.textMuted,
+                    }}
+                  >
+                    {statusLabel}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 10.5, color: theme.textMuted, marginTop: 2 }}>
+                  {isListening
+                    ? mode === 'HINTS'
+                      ? 'Extracting key hints as you speak'
+                      : 'Streaming directly into your note'
+                    : 'Speak or type directly into your note'}
+                </Text>
+              </View>
+
+              <LiveAudioBars
+                level={audioLevel}
+                active={isListening}
+                color="#10B981"
+                mutedColor={theme.textSoft}
+              />
+            </View>
+
+            {/* Any-Language Auto-Detect + Quick Language Switcher */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+              {VOICE_LANGUAGE_MODES.map((lm) => {
+                const activeLang = voiceLang === lm.id;
+                return (
+                  <TouchableOpacity
+                    key={lm.id}
+                    onPress={() => handleSelectVoiceLang(lm.id)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: activeLang ? theme.accent : theme.trackBg,
+                      borderWidth: 1,
+                      borderColor: activeLang ? theme.accent : theme.accentBorderRecessed,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '800',
+                        color: activeLang ? '#FFFFFF' : theme.textMuted,
+                      }}
+                    >
+                      {lm.id === 'auto'
+                        ? detectedLang
+                          ? `Auto · ${detectedLang}`
+                          : 'Auto (Any Language)'
+                        : lm.short}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </NeuCard>
+
+          {statusNotice ? (
+            <View
+              style={[
+                styles.toast,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+              ]}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.accent }}>
+                {statusNotice}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* 1-Tap Thinking Kit Cognitive Frameworks */}
+          <View style={{ marginBottom: 10 }}>
+            <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.textMuted, marginBottom: 6, letterSpacing: 0.4 }}>
+              THINKING KIT FRAMEWORKS (1-TAP INSERT)
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', gap: 7 }}>
+                {THINKING_FRAMEWORKS.map((fw) => (
+                  <TouchableOpacity
+                    key={fw.id}
+                    activeOpacity={0.82}
+                    onPress={() => handleInsertThinkingFramework(fw)}
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: theme.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.accentBorder,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: theme.text }}>
+                      {fw.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+
+          {/* Book-Style Note Page Editor */}
+          <NeuCard
+            theme={theme}
+            radius={22}
+            padding={16}
+            style={{
+              borderLeftWidth: 4,
+              borderLeftColor: theme.accent,
+              minHeight: 340,
+              marginBottom: 12,
+            }}
+          >
+            <View style={styles.toolBar}>
+              <TouchableOpacity
+                disabled={undoStack.length === 0}
+                onPress={handleUndo}
+                accessibilityLabel="Undo"
+                style={[styles.toolBtn, { backgroundColor: theme.trackBg, opacity: undoStack.length ? 1 : 0.4 }]}
+              >
+                <Ionicons name="arrow-undo" size={16} color={theme.text} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={redoStack.length === 0}
+                onPress={handleRedo}
+                accessibilityLabel="Redo"
+                style={[styles.toolBtn, { backgroundColor: theme.trackBg, opacity: redoStack.length ? 1 : 0.4 }]}
+              >
+                <Ionicons name="arrow-redo" size={16} color={theme.text} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleCopy}
+                accessibilityLabel="Copy note"
+                style={[styles.toolBtn, { backgroundColor: theme.accentSoft }]}
+              >
+                <Ionicons name="copy-outline" size={15} color={theme.accent} />
+              </TouchableOpacity>
+              <View style={{ flex: 1 }} />
+              <TouchableOpacity
+                onPress={handleDeletePage}
+                accessibilityLabel="Delete page"
+                style={[styles.toolBtn, { backgroundColor: 'rgba(239,68,68,0.12)' }]}
+              >
+                <Ionicons name="trash-outline" size={15} color={theme.danger} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              value={draftTitle}
+              onChangeText={(t) => {
+                setDraftTitle(t);
+                if (activeNote) {
+                  editVoiceNotePage(activeNote.id, { title: t || 'Untitled' });
+                }
+              }}
+              placeholder="Untitled"
+              placeholderTextColor={theme.textSoft}
+              style={[
+                styles.noteTitleInput,
+                { color: theme.text, borderBottomColor: theme.accentBorderRecessed },
+              ]}
+            />
+
+            <TextInput
+              ref={noteInputRef}
+              value={displayedContent}
+              onChangeText={handleManualBodyChange}
+              placeholder="Start typing or tap the Mic button to dictate directly into this note..."
+              placeholderTextColor={theme.textSoft}
+              multiline
+              style={[styles.noteBodyInput, { color: theme.text }]}
+            />
+          </NeuCard>
+
+          {/* Book-Style Page Navigation */}
+          <View style={styles.navRow}>
+            <TouchableOpacity
+              disabled={pageIndex <= 0}
+              onPress={handleGoPrev}
+              style={[
+                styles.navBtn,
+                {
+                  backgroundColor: theme.surfaceElevated,
+                  borderColor: theme.accentBorder,
+                  opacity: pageIndex > 0 ? 1 : 0.45,
+                },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={16} color={theme.text} />
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>
+                Prev Page
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleGoNextOrNew}
+              style={[styles.navBtn, { backgroundColor: theme.accent, borderColor: theme.accent }]}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' }}>
+                {pageIndex < voiceNotes.length - 1 ? 'Next Page' : '+ New Page'}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Offline File Export (OS Share Sheet — Zero Web Links) */}
+          <NeuCard theme={theme} radius={18} padding={14} style={{ marginTop: 14 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.text, marginBottom: 3 }}>
+              Export Offline File
+            </Text>
+            <Text style={{ fontSize: 10.5, color: theme.textMuted, marginBottom: 10 }}>
+              Shares a local file directly via your phone&apos;s Share Sheet. No web links.
+            </Text>
+            <View style={styles.exportRow}>
+              {[
+                { key: 'pdf', label: 'PDF', icon: 'document-text-outline' },
+                { key: 'txt', label: '.txt', icon: 'reader-outline' },
+                { key: 'doc', label: 'Word .doc', icon: 'briefcase-outline' },
+              ].map((btn) => (
+                <TouchableOpacity
+                  key={btn.key}
+                  onPress={() => handleExport(btn.key)}
+                  style={[
+                    styles.exportBtn,
+                    { backgroundColor: theme.trackBg, borderColor: theme.accentBorderRecessed },
+                  ]}
+                >
+                  <Ionicons name={btn.icon} size={16} color={theme.accent} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>
+                    {btn.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </NeuCard>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 32 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  newPageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  modeToggle: { flexDirection: 'row', marginBottom: 10 },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
+  micRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  micBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  barsWrap: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 26, paddingHorizontal: 2 },
+  bar: { width: 3.5, borderRadius: 2 },
+  toast: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    marginBottom: 10,
+    alignItems: 'center',
+  },
+  toolBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  toolBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteTitleInput: {
+    fontSize: 17,
+    fontWeight: '800',
+    paddingBottom: 8,
+    marginBottom: 10,
+    borderBottomWidth: 1,
+  },
+  noteBodyInput: {
+    minHeight: 250,
+    fontSize: 14.5,
+    lineHeight: 22,
+    fontWeight: '500',
+    textAlignVertical: 'top',
+  },
+  navRow: { flexDirection: 'row', gap: 10 },
+  navBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  exportRow: { flexDirection: 'row', gap: 8 },
+  exportBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+});
