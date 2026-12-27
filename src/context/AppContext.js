@@ -934,31 +934,39 @@ export function AppProvider({ children }) {
     setSettings((prev) => ({ ...prev, is_logged_in: 'true' }));
   }, []);
 
+  const DEFAULT_THEME_RESET = {
+    theme_mode: 'system',
+    color_theme: 'coral',
+    custom_accent_hex: '#FF5A36',
+    companion_id: 'study_book',
+    home_card_style: 'neumorphic',
+    home_border_glow: 'subtle',
+    home_density: 'spacious',
+    cockpit_mode: 'internship',
+    home_dock_shape: 'squircle',
+    home_dock_style: 'vibrant',
+  };
+
   const logOut = useCallback(async () => {
     setTourVisible(false);
-    await setSetting('is_logged_in', 'false');
-    setSettings((prev) => ({ ...prev, is_logged_in: 'false' }));
+    const resetEntries = { is_logged_in: 'false', ...DEFAULT_THEME_RESET };
+    setSettings((prev) => ({ ...prev, ...resetEntries }));
+    await Promise.all(Object.entries(resetEntries).map(([k, v]) => setSetting(k, String(v))));
   }, []);
 
   const signUpNewAccount = useCallback(async () => {
     setTourVisible(false);
-    await Promise.all([
-      setSetting('is_logged_in', 'false'),
-      setSetting('user_name', ''),
-      setSetting('user_phone', ''),
-      setSetting('user_email', ''),
-      setSetting('has_completed_onboarding', '0'),
-      setSetting('has_completed_tour', '0'),
-    ]);
-    setSettings((prev) => ({
-      ...prev,
+    const resetEntries = {
       is_logged_in: 'false',
       user_name: '',
       user_phone: '',
       user_email: '',
       has_completed_onboarding: '0',
       has_completed_tour: '0',
-    }));
+      ...DEFAULT_THEME_RESET,
+    };
+    setSettings((prev) => ({ ...prev, ...resetEntries }));
+    await Promise.all(Object.entries(resetEntries).map(([k, v]) => setSetting(k, String(v))));
   }, []);
 
   const updateProfile = useCallback(
@@ -1839,8 +1847,8 @@ export function AppProvider({ children }) {
     devSession,
     enterDeveloperMode,
     exitDeveloperMode,
-    devRevealKey: settings.dev_reveal_key || '995239',
-    devPuzzleCode: settings.dev_puzzle_code || '5577',
+    devRevealKey: String(settings.dev_reveal_key || '995239').trim() || '995239',
+    devPuzzleCode: String(settings.dev_puzzle_code || '5577').trim() || '5577',
     devInitialTriggerStep: Number(settings.dev_initial_trigger_step || 1),
     celebration,
     triggerCelebration,

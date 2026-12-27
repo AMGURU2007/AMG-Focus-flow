@@ -442,10 +442,14 @@ export default function SettingsScreen({ navigation }) {
               size="sm"
               theme={theme}
               onPress={() =>
-                Alert.alert('Log Out', 'Log out to Sign-In? Local workspace stays safely stored.', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Log Out', onPress: () => logOut() },
-                ])
+                Alert.alert(
+                  'Log Out',
+                  'Log out to Sign-In? Your theme will reset to default while your tasks, notes & local workspace stay safe.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Log Out', onPress: () => logOut() },
+                  ]
+                )
               }
               style={{ flex: 0.9 }}
             >

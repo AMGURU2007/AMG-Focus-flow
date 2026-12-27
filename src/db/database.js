@@ -520,6 +520,26 @@ export async function initDatabase() {
       await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_reset_v111', '1']);
     }
 
+    // One-time v3.20 recovery: clear any stuck developer trigger lockout & reset to Stage 1 (App Logo)
+    // Strictly preserves dev_accounts, owner credentials, dev_reveal_key, and custom dev_puzzle_code.
+    const devResetV320 = await db.getFirstAsync(
+      'SELECT value FROM app_settings WHERE key = ?;',
+      ['dev_reset_v320']
+    );
+    if (devResetV320?.value !== '1') {
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_lockout_until', '0']);
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_trigger_step', '1']);
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_initial_trigger_step', '1']);
+      const puzzleRow = await db.getFirstAsync(
+        'SELECT value FROM app_settings WHERE key = ?;',
+        ['dev_puzzle_code']
+      );
+      if (!String(puzzleRow?.value || '').trim()) {
+        await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_puzzle_code', '5577']);
+      }
+      await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['dev_reset_v320', '1']);
+    }
+
     // Safe v3 -> v4 -> v5 upgrades
     try {
       await db.execAsync('ALTER TABLE dev_accounts ADD COLUMN username TEXT;');
@@ -969,6 +989,17 @@ export async function wipeAllLocalUserData() {
     await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['has_completed_tour', '0']);
     await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['widget_primary_track', '']);
     await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['leisure_today_minutes', '0']);
+    // Reset theme back to default Coral Pulse when account is erased
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['theme_mode', 'system']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['color_theme', 'coral']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['custom_accent_hex', '#FF5A36']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['companion_id', 'study_book']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['home_card_style', 'neumorphic']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['home_border_glow', 'subtle']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['home_density', 'spacious']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['cockpit_mode', 'internship']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['home_dock_shape', 'squircle']);
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);', ['home_dock_style', 'vibrant']);
   });
 }
 

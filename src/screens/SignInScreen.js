@@ -97,6 +97,11 @@ export default function SignInScreen() {
     countdownIntervalRef.current = null;
   };
 
+  const activeTriggerStepRef = useRef(activeTriggerStep);
+  const lockoutUntilRef = useRef(lockoutUntil);
+  activeTriggerStepRef.current = activeTriggerStep;
+  lockoutUntilRef.current = lockoutUntil;
+
   useEffect(() => {
     const state = resolveLockoutState(activeTriggerStep, lockoutUntil, Date.now());
     if (state.expired) {
@@ -110,7 +115,7 @@ export default function SignInScreen() {
   }, []);
 
   const rotateOrLock = async () => {
-    const res = advanceTriggerOnTimeoutOrFail(activeTriggerStep, Date.now());
+    const res = advanceTriggerOnTimeoutOrFail(activeTriggerStepRef.current, Date.now());
     await saveSettingValue('dev_trigger_step', String(res.nextStep));
     if (res.locked && res.lockoutUntil) {
       await saveSettingValue('dev_lockout_until', String(res.lockoutUntil));
@@ -139,7 +144,11 @@ export default function SignInScreen() {
     if (positionStep === 1) setIconPressed(true);
     clearHoldTimer();
 
-    const state = resolveLockoutState(activeTriggerStep, lockoutUntil, Date.now());
+    const state = resolveLockoutState(
+      activeTriggerStepRef.current,
+      lockoutUntilRef.current,
+      Date.now()
+    );
     if (state.expired) {
       saveSettingValue('dev_lockout_until', '0');
       saveSettingValue('dev_trigger_step', '1');
@@ -176,7 +185,8 @@ export default function SignInScreen() {
     setPuzzleCode(next);
     if (next.length === 4) {
       clearPuzzleTimers();
-      if (next === String(devPuzzleCode || '5577')) {
+      const expectedCode = String(devPuzzleCode || '5577').trim() || '5577';
+      if (next === expectedCode) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setPuzzleVisible(false);
         setPuzzleCode('');
