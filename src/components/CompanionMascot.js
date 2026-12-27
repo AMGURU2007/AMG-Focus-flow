@@ -202,8 +202,8 @@ function CompanionMascotBase({
     onPress?.();
   };
 
-  return (
-    <Pressable onPress={handlePress} style={[styles.wrap, style]} hitSlop={8}>
+  const content = (
+    <>
       {showPulseRing ? (
         <Animated.View
           pointerEvents="none"
@@ -221,6 +221,7 @@ function CompanionMascotBase({
         />
       ) : null}
       <Animated.View
+        pointerEvents="none"
         style={{
           width: size,
           height: size,
@@ -246,10 +247,26 @@ function CompanionMascotBase({
         )}
       </Animated.View>
       {showMoodBadge && moodOverlayEmoji ? (
-        <View style={[styles.moodPill, { borderColor: accent }]}>
+        <View pointerEvents="none" style={[styles.moodPill, { borderColor: accent }]}>
           <Text style={{ fontSize: Math.max(9, Math.round(size * 0.23)) }}>{moodOverlayEmoji}</Text>
         </View>
       ) : null}
+    </>
+  );
+
+  // When no `onPress` is supplied, render a non-intercepting View so parent TouchableOpacity
+  // cards (Theme Settings, Live Theme Bar, Widget Studio) ALWAYS receive taps on the icon itself!
+  if (typeof onPress !== 'function') {
+    return (
+      <View pointerEvents="none" style={[styles.wrap, style]}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable onPress={handlePress} style={[styles.wrap, style]} hitSlop={8}>
+      {content}
     </Pressable>
   );
 }
