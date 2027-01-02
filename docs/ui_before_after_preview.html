@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AMG Focus Flow — Before / After UI Preview (Surgical Template 3)</title>
+<style>
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bg: #EEF0F4;
+    --surface: #EEF0F4;
+    --surface-elev: #F4F6FA;
+    --highlight: #FFFFFF;
+    --shadow: #D1D9E6;
+    --shadow-deep: #BEC8D8;
+    --border: #E2E8F0;
+    --text: #1E222B;
+    --text-muted: #64748B;
+    --text-soft: #94A3B8;
+    --track: #E2E6EE;
+    --accent: #FF5A36;
+    --accent-soft: rgba(255, 90, 54, 0.14);
+    --accent-border: rgba(255, 90, 54, 0.18);
+    --card-shadow: 6px 6px 14px #D1D9E6, -6px -6px 14px #FFFFFF;
+    --card-border: 1px solid rgba(255, 90, 54, 0.12);
+    --page-bg: #E4E8F0;
+    --page-card: #FFFFFF;
+    --new-color: #16A34A;
+    --new-bg: rgba(22, 163, 74, 0.12);
+    --moved-color: #D97706;
+    --moved-bg: rgba(217, 119, 6, 0.14);
+    --phone-bezel: #1A1D24;
+    --success: #22C55E;
+    --danger: #EF4444;
+    --warning: #F59E0B;
+  }
+
+  body[data-theme="amoled"] {
+    --bg: #000000;
+    --surface: #090B10;
+    --surface-elev: #11151E;
+    --highlight: #1C2230;
+    --shadow: #000000;
+    --shadow-deep: #000000;
+    --border: #1E2433;
+    --text: #FFFFFF;
+    --text-muted: #9CA3AF;
+    --text-soft: #64748B;
+    --track: #05070A;
+    --accent: #FF8A70;
+    --accent-soft: rgba(255, 138, 112, 0.20);
+    --accent-border: rgba(255, 138, 112, 0.28);
+    --card-shadow: none;
+    --card-border: 1px solid rgba(255, 138, 112, 0.28);
+    --page-bg: #07090D;
+    --page-card: #0F131C;
+    --new-color: #4ADE80;
+    --new-bg: rgba(74, 222, 128, 0.14);
+    --moved-color: #FBBF24;
+    --moved-bg: rgba(251, 191, 36, 0.16);
+    --phone-bezel: #222733;
+    --success: #4ADE80;
+    --danger: #F87171;
+    --warning: #FACC15;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--page-bg);
+    color: var(--text);
+    line-height: 1.35;
+    padding-bottom: 60px;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--page-card);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .toolbar-title h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; }
+  .toolbar-title p { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .toolbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .seg {
+    display: inline-flex;
+    background: var(--track);
+    border-radius: 999px;
+    padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .seg button.active { background: var(--accent); color: #FFFFFF; }
+  select.accent-sel {
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--surface-elev);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .legend { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot-new { width: 10px; height: 10px; border-radius: 3px; border: 1.5px dashed var(--new-color); background: var(--new-bg); }
+  .dot-moved { width: 10px; height: 10px; border-radius: 3px; border: 1.5px dashed var(--moved-color); background: var(--moved-bg); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 28px; }
+  .row-card {
+    background: var(--page-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 20px;
+  }
+  .row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .row-head h2 { font-size: 15px; font-weight: 800; }
+  .row-head .num {
+    display: inline-block;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-right: 6px;
+  }
+  .row-head .sub { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+  .row-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 24px;
+  }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .col-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+  }
+  .col-label.up { color: var(--accent); }
+
+  .changes {
+    flex: 1 1 240px;
+    max-width: 340px;
+    background: var(--surface-elev);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .changes h3 { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 8px; }
+  .changes ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .changes li { font-size: 11.5px; color: var(--text); line-height: 1.4; padding-left: 14px; position: relative; }
+  .changes li::before { content: "•"; position: absolute; left: 2px; color: var(--accent); font-weight: 900; }
+
+  /* Phone Frame */
+  .phone {
+    width: 300px;
+    height: 620px;
+    border-radius: 36px;
+    background: var(--bg);
+    border: 6px solid var(--phone-bezel);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+    flex-shrink: 0;
+  }
+  .notch {
+    width: 96px;
+    height: 18px;
+    background: var(--phone-bezel);
+    border-radius: 0 0 12px 12px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+  }
+  .screen {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px 76px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scrollbar-width: none;
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen.tight { padding-bottom: 14px; }
+
+  /* Highlight Badges */
+  .is-new { outline: 1.5px dashed var(--new-color); outline-offset: 2px; position: relative; }
+  .is-moved { outline: 1.5px dashed var(--moved-color); outline-offset: 2px; position: relative; }
+  .tag-new, .tag-moved {
+    display: inline-block;
+    font-size: 7.5px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    vertical-align: middle;
+    line-height: 1.2;
+  }
+  .tag-new { background: var(--new-color); color: #FFFFFF; }
+  .tag-moved { background: var(--moved-color); color: #111827; }
+  body[data-theme="amoled"] .tag-new { color: #052E16; }
+
+  /* App Cards & Controls */
+  .card {
+    background: var(--surface-elev);
+    border-radius: 22px;
+    padding: 10px;
+    box-shadow: var(--card-shadow);
+    border: var(--card-border);
+  }
+  .card.sm { border-radius: 16px; padding: 8px; }
+  .recessed {
+    background: var(--track);
+    border-radius: 12px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+  }
+  .flex { display: flex; align-items: center; }
+  .between { display: flex; align-items: center; justify-content: space-between; }
+  .gap4 { gap: 4px; } .gap6 { gap: 6px; } .gap8 { gap: 8px; }
+  .col-s { display: flex; flex-direction: column; gap: 4px; }
+  .eyebrow { font-size: 8px; font-weight: 800; letter-spacing: 0.7px; color: var(--accent); text-transform: uppercase; }
+  .h-title { font-size: 14px; font-weight: 800; color: var(--text); }
+  .s-title { font-size: 11px; font-weight: 800; color: var(--text); }
+  .muted { font-size: 9.5px; color: var(--text-muted); font-weight: 600; }
+  .tiny { font-size: 8.5px; color: var(--text-muted); font-weight: 700; }
+  .accent { color: var(--accent); }
+
+  .ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .ico.sm { width: 11px; height: 11px; }
+  .ico.lg { width: 18px; height: 18px; }
+  .ico.xl { width: 21px; height: 21px; }
+
+  .icon-btn {
+    width: 24px; height: 24px;
+    border-radius: 999px;
+    background: var(--surface-elev);
+    border: 1px solid var(--accent-border);
+    color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .icon-btn.acc { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+  .icon-btn.soft { background: var(--accent-soft); color: var(--accent); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 7px; border-radius: 999px;
+    font-size: 8.5px; font-weight: 800;
+    background: var(--surface-elev); color: var(--text);
+    border: 1px solid var(--accent-border);
+    white-space: nowrap;
+  }
+  .pill.soft { background: var(--accent-soft); color: var(--accent); }
+  .pill.solid { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+  .pill.track { background: var(--track); color: var(--text-muted); border-color: var(--border); }
+
+  .btn-main {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    background: var(--accent); color: #FFFFFF;
+    font-size: 10.5px; font-weight: 800;
+    border-radius: 14px; padding: 8px 10px;
+  }
+  .btn-ghost {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--track); color: var(--text);
+    font-size: 10px; font-weight: 800;
+    border-radius: 12px; padding: 6px 8px;
+    border: 1px solid var(--border);
+  }
+
+  .logo-badge {
+    width: 28px; height: 28px; border-radius: 999px;
+    background: var(--accent-soft); border: 1.5px solid var(--accent);
+    color: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 900; flex-shrink: 0;
+  }
+  .mascot {
+    width: 30px; height: 30px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  /* Quick icon dock inside Home */
+  .qdock { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .qitem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .qtile {
+    width: 30px; height: 30px; border-radius: 10px;
+    background: var(--surface-elev); border: 1px solid var(--accent-border);
+    color: var(--accent); display: flex; align-items: center; justify-content: center;
+  }
+  .qtile.acc { background: var(--accent); color: #FFFFFF; }
+  .qlbl { font-size: 7.5px; font-weight: 700; color: var(--text-muted); }
+
+  /* Old bottom tab bar */
+  .old-tabs {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: var(--surface-elev);
+    border-top: 1px solid var(--accent-border);
+    border-left: 1px solid var(--accent-border);
+    border-right: 1px solid var(--accent-border);
+    border-radius: 20px 20px 0 0;
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 8px 6px 10px;
+    z-index: 8;
+  }
+  .old-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text-muted); font-size: 7px; font-weight: 700; }
+  .old-tab.act { color: var(--accent); }
+  .old-tab .dot { width: 4px; height: 4px; border-radius: 999px; background: var(--accent); }
+
+  /* New floating dock + orb */
+  .float-dock-wrap {
+    position: absolute; bottom: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; gap: 8px; z-index: 8;
+  }
+  .float-pill {
+    flex: 1; height: 46px; border-radius: 999px;
+    background: var(--surface-elev);
+    border: 1px solid var(--accent-border);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.20);
+    display: flex; align-items: center; justify-content: space-around; padding: 0 6px;
+  }
+  .f-tab { display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--text-muted); font-size: 7px; font-weight: 700; }
+  .f-tab.act { color: var(--accent); }
+  .f-tab .dot { width: 4px; height: 4px; border-radius: 999px; background: var(--accent); }
+  .ai-orb {
+    width: 46px; height: 46px; border-radius: 999px;
+    background: var(--accent); color: #FFFFFF;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px var(--accent-soft);
+    flex-shrink: 0; position: relative;
+  }
+
+  /* Segmented control */
+  .seg-bar { display: flex; background: var(--track); border-radius: 999px; padding: 3px; gap: 2px; border: 1px solid var(--border); }
+  .seg-it { flex: 1; text-align: center; font-size: 8.5px; font-weight: 800; color: var(--text-muted); padding: 4px 2px; border-radius: 999px; }
+  .seg-it.act { background: var(--accent); color: #FFFFFF; }
+
+  /* Task & list rows */
+  .row-it { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .row-it:last-child { border-bottom: 0; padding-bottom: 0; }
+  .chk { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--accent); flex-shrink: 0; }
+  .chk.done { background: var(--accent); }
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* Widget preview canvas */
+  .w-canvas {
+    border-radius: 18px;
+    background: var(--highlight);
+    border: 1px solid var(--accent-border);
+    padding: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  body[data-theme="amoled"] .w-canvas { background: #141926; }
+  .w-canvas.grid {
+    background-image:
+      linear-gradient(to right, var(--accent-border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--accent-border) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .w-el {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 6px; border-radius: 8px;
+    background: var(--surface-elev); border: 1px dashed var(--accent);
+    font-size: 8px; font-weight: 800; color: var(--text);
+  }
+  .studio-tabs {
+    display: flex; gap: 2px; background: var(--track);
+    padding: 3px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .st-tab { flex: 1; text-align: center; font-size: 7.2px; font-weight: 800; color: var(--text-muted); padding: 4px 1px; border-radius: 7px; }
+  .st-tab.act { background: var(--accent); color: #FFFFFF; }
+  .icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 5px; }
+  .ig-cell {
+    height: 26px; border-radius: 8px; background: var(--track);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; color: var(--text);
+  }
+  .ig-cell.sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* Overlay bottom sheet inside phone */
+  .sheet-dim {
+    position: absolute; inset: 0; top: 18px;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    z-index: 9;
+  }
+  .sheet {
+    background: var(--surface-elev);
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--accent-border);
+    padding: 10px 10px 14px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .sheet-handle { width: 30px; height: 3px; border-radius: 999px; background: var(--border); margin: 0 auto 2px; }
+
+  /* Chat bubbles */
+  .bubble-bot {
+    align-self: flex-start; max-width: 88%;
+    background: var(--surface-elev); border: var(--card-border);
+    border-radius: 14px 14px 14px 4px; padding: 7px 9px; font-size: 9px;
+  }
+  .bubble-usr {
+    align-self: flex-end; max-width: 80%;
+    background: var(--accent); color: #FFFFFF;
+    border-radius: 14px 14px 4px 14px; padding: 7px 9px; font-size: 9px; font-weight: 700;
+  }
+  .placeholder-box {
+    margin: auto 8px; text-align: center;
+    padding: 20px 14px; border-radius: 18px;
+    border: 1.5px dashed var(--text-soft); color: var(--text-muted);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .set-grp {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 14px;
+    background: var(--surface-elev); border: var(--card-border);
+    font-size: 9.5px; font-weight: 800; color: var(--text);
+  }
+  .footer-note {
+    text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 8px;
+  }
+</style>
+</head>
+<body data-theme="light">
+
+<!-- INLINE SVG ICON SPRITE (zero external assets) -->
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-checkbox" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2 2-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20h-2.8v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2-2 .1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4v-2.8h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2-2 .1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V4h2.8v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2 2-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H20v2.8h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18h1.5a2 2 0 0 0 0-4H13a1.5 1.5 0 0 1 0-3h3a5 5 0 0 0 5-5c0-3.3-4-6-9-6z"/><circle cx="8" cy="10" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15" cy="8.5" r="1"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M14 4l6 6-2.5 2.5-1.5-1.5-4.5 4.5V19l-2-2-4 4-1-1 4-4-2-2h3.5l4.5-4.5-1.5-1.5z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2.5 1-4.5 2-6 0 2 1.5 2.5 1.5 2.5C10 6 12 2 12 2z"/></symbol>
+  <symbol id="i-school" viewBox="0 0 24 24"><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 10h.01M15 10h.01"/></symbol>
+  <symbol id="i-chevron-r" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+</svg>
+
+<header class="toolbar">
+  <div class="toolbar-title">
+    <h1>AMG Focus Flow — Before / After Preview</h1>
+    <p>Preserve Old UI + Surgical Template 3 Upgrades · Zero external CDNs · Token-matched</p>
+  </div>
+  <div class="toolbar-controls">
+    <div class="seg" role="tablist" aria-label="Theme mode">
+      <button id="btn-light" class="active" type="button">Light</button>
+      <button id="btn-amoled" type="button">AMOLED Dark</button>
+    </div>
+    <select id="accent-sel" class="accent-sel" aria-label="Accent color">
+      <option value="coral">Coral (#FF5A36)</option>
+      <option value="sky">Sky Mist (#38BDF8)</option>
+      <option value="sage">Sage Mint (#34D399)</option>
+      <option value="peacock">Peacock (#0D9488)</option>
+    </select>
+    <div class="legend">
+      <span><i class="dot-new"></i> Added</span>
+      <span><i class="dot-moved"></i> Moved</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= ROW 1: HOME ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">1</span>Home Dashboard</h2>
+      <span class="sub">Preserves every existing card; adds 1-tap Camera, Gear, ModeBadge &amp; Floating Dock + AI Orb</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD HOME -->
+      <div class="col">
+        <div class="col-label">OLD (current code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="card col-s gap6">
+              <div class="between">
+                <div class="flex gap6">
+                  <div class="logo-badge">AMG</div>
+                  <div>
+                    <div class="s-title">AMG Focus Flow</div>
+                    <div class="tiny accent">Fri 02 Jan · Deep Work</div>
+                  </div>
+                </div>
+                <div class="flex gap4">
+                  <span class="icon-btn soft"><svg class="ico sm"><use href="#i-palette"/></svg></span>
+                  <span class="pill track"><svg class="ico sm"><use href="#i-sun"/></svg>Light</span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="flex gap6">
+                <div class="mascot"><svg class="ico lg"><use href="#i-smile"/></svg></div>
+                <div>
+                  <div class="tiny">Good Morning</div>
+                  <div class="s-title">Alex</div>
+                </div>
+              </div>
+              <div class="flex gap4">
+                <span class="pill soft"><svg class="ico sm"><use href="#i-flame"/></svg>12d Streak</span>
+                <span class="pill">Normal Week ▾</span>
+              </div>
+              <div class="recessed tiny accent">✨ Happy Friday — Stay steady today!</div>
+            </div>
+
+            <div class="card sm col-s">
+              <div class="between">
+                <span class="s-title">Today’s Active Tasks</span>
+                <span class="tiny accent">View all</span>
+              </div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">OS Lab report</span><span class="pill soft">Due 5pm</span></div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">Read Chapter 4</span><span class="tiny">11:00</span></div>
+              <div class="between" style="margin-top:4px;font-size:8px;color:var(--text-muted)">
+                <span>M</span><span>T</span><span>W</span><span>T</span><span class="pill solid" style="padding:1px 5px">F 2</span><span>S</span><span>S</span>
+              </div>
+            </div>
+
+            <div class="qdock">
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-plus"/></svg></span><span class="qlbl">Task</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-timer"/></svg></span><span class="qlbl">Yoga</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-palette"/></svg></span><span class="qlbl">Themes</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-grid"/></svg></span><span class="qlbl">Widgets</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-note"/></svg></span><span class="qlbl">Notes</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-pin"/></svg></span><span class="qlbl">Sticky</span></div>
+            </div>
+
+            <div class="card sm between">
+              <div>
+                <div class="tiny">ACTIVE FOCUS TIMER</div>
+                <div class="h-title">25:00 · Deep Focus</div>
+              </div>
+              <span class="pill solid">Start</span>
+            </div>
+          </div>
+
+          <nav class="old-tabs">
+            <div class="old-tab act"><svg class="ico"><use href="#i-home"/></svg><span class="dot"></span></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-checkbox"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-calendar"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-settings"/></svg></div>
+          </nav>
+        </div>
+      </div>
+
+      <!-- UPGRADED HOME -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Surgical Template 3)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="card col-s gap6">
+              <div class="between">
+                <div class="flex gap6">
+                  <div class="logo-badge">AMG</div>
+                  <div>
+                    <div class="s-title">AMG Focus Flow</div>
+                    <div class="tiny accent">Fri 02 Jan</div>
+                  </div>
+                </div>
+                <div class="flex gap4">
+                  <span class="icon-btn soft is-new" title="Scan Schedule"><svg class="ico sm"><use href="#i-camera"/></svg></span>
+                  <span class="icon-btn soft"><svg class="ico sm"><use href="#i-palette"/></svg></span>
+                  <span class="icon-btn"><svg class="ico sm"><use href="#i-sun"/></svg></span>
+                  <span class="icon-btn is-moved" title="Settings"><svg class="ico sm"><use href="#i-settings"/></svg></span>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="flex gap6">
+                <div class="mascot"><svg class="ico lg"><use href="#i-smile"/></svg></div>
+                <div>
+                  <div class="tiny">Good Morning</div>
+                  <div class="s-title">Alex</div>
+                </div>
+              </div>
+              <div class="flex gap4" style="flex-wrap:wrap">
+                <span class="pill soft is-new"><svg class="ico sm"><use href="#i-school"/></svg>Student <span class="tag-new">NEW</span></span>
+                <span class="pill soft"><svg class="ico sm"><use href="#i-flame"/></svg>12d</span>
+                <span class="pill">Normal Week ▾</span>
+              </div>
+              <div class="recessed tiny accent">✨ Happy Friday — Stay steady today!</div>
+            </div>
+
+            <div class="card sm col-s">
+              <div class="between">
+                <span class="s-title">Today’s Active Tasks</span>
+                <span class="tiny accent">View all</span>
+              </div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">OS Lab report</span><span class="pill soft">Due 5pm</span></div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">Read Chapter 4</span><span class="tiny">11:00</span></div>
+              <div class="between" style="margin-top:4px;font-size:8px;color:var(--text-muted)">
+                <span>M</span><span>T</span><span>W</span><span>T</span><span class="pill solid" style="padding:1px 5px">F 2</span><span>S</span><span>S</span>
+              </div>
+            </div>
+
+            <div class="qdock">
+              <div class="qitem is-new"><span class="qtile acc"><svg class="ico"><use href="#i-camera"/></svg></span><span class="qlbl accent">Scan</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-plus"/></svg></span><span class="qlbl">Task</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-timer"/></svg></span><span class="qlbl">Yoga</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-palette"/></svg></span><span class="qlbl">Themes</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-grid"/></svg></span><span class="qlbl">Widgets</span></div>
+              <div class="qitem"><span class="qtile"><svg class="ico"><use href="#i-note"/></svg></span><span class="qlbl">Notes</span></div>
+            </div>
+
+            <div class="card sm between">
+              <div>
+                <div class="tiny">ACTIVE FOCUS TIMER</div>
+                <div class="h-title">25:00 · Deep Focus</div>
+              </div>
+              <span class="pill solid">Start</span>
+            </div>
+          </div>
+
+          <div class="float-dock-wrap is-moved">
+            <div class="float-pill">
+              <div class="f-tab act"><svg class="ico"><use href="#i-home"/></svg><span class="dot"></span></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-checkbox"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-note"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            </div>
+            <div class="ai-orb is-new" title="Tap: Assistant · Hold: Voice">
+              <svg class="ico lg"><use href="#i-sparkles"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> Camera button added first in Home header top-icon row → opens <code>ScheduleScanSheet</code>.</li>
+          <li><span class="tag-moved">MOVED</span> Settings gear moved into header right; bottom bar becomes the 4-tab <strong>Floating Pill Dock</strong> (Home · Plan · Notes · Stats).</li>
+          <li><span class="tag-new">NEW</span> Detached circular <strong>AI/Mic Orb</strong> (tap = Assistant, long-press = instant voice capture).</li>
+          <li><span class="tag-new">NEW</span> Unified <code>ModeBadge</code> pill replaces legacy <code>cockpit_mode</code> text.</li>
+          <li><span class="tag-new">NEW</span> <strong>Scan</strong> prepended to <code>HomeQuickIconDock</code>. All existing cards untouched.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 2: PLAN / UPLOAD ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">2</span>Plan (Tasks &amp; Schedule) + Upload Flow</h2>
+      <span class="sub">Keeps Active Now / Upcoming / Calendar segments &amp; Exam Tracker; surfaces ScheduleScanSheet</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD TASKS -->
+      <div class="col">
+        <div class="col-label">OLD (current code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="between">
+              <div>
+                <div class="eyebrow">AMG FOCUS FLOW</div>
+                <div class="h-title">Tasks &amp; Schedule</div>
+              </div>
+              <div class="flex gap4">
+                <span class="icon-btn soft"><svg class="ico sm"><use href="#i-timer"/></svg></span>
+                <span class="icon-btn acc"><svg class="ico sm"><use href="#i-plus"/></svg></span>
+              </div>
+            </div>
+            <div class="seg-bar">
+              <div class="seg-it act">Active Now</div>
+              <div class="seg-it">Upcoming</div>
+              <div class="seg-it">Calendar</div>
+            </div>
+            <div class="card sm col-s">
+              <div class="s-title">Active Tasks</div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">OS Lab report</span><span class="tiny">17:00</span></div>
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">DBMS Quiz prep</span><span class="tiny">19:00</span></div>
+              <div class="row-it"><span class="chk done"></span><span class="muted" style="flex:1;text-decoration:line-through">Morning revision</span></div>
+            </div>
+            <div class="card sm col-s">
+              <div class="between">
+                <span class="s-title">Exam Prep &amp; Syllabus</span>
+                <span class="pill solid">+ Add Exam</span>
+              </div>
+              <div class="recessed tiny">Digital Electronics · T-5d · 62% ready</div>
+              <div class="tiny" style="margin-top:4px;opacity:0.75">No scan/upload button here — scanner buried in Settings §6.</div>
+            </div>
+          </div>
+          <nav class="old-tabs">
+            <div class="old-tab"><svg class="ico"><use href="#i-home"/></svg></div>
+            <div class="old-tab act"><svg class="ico"><use href="#i-checkbox"/></svg><span class="dot"></span></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-calendar"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-settings"/></svg></div>
+          </nav>
+        </div>
+      </div>
+
+      <!-- UPGRADED TASKS + SCAN SHEET -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Surgical Template 3)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="between">
+              <div>
+                <div class="eyebrow">AMG FOCUS FLOW</div>
+                <div class="h-title">Tasks &amp; Schedule</div>
+                <span class="pill soft is-new" style="margin-top:2px"><svg class="ico sm"><use href="#i-school"/></svg>Classes &amp; Exams</span>
+              </div>
+              <div class="flex gap4">
+                <span class="pill solid is-new"><svg class="ico sm"><use href="#i-upload"/></svg>Upload</span>
+                <span class="icon-btn soft"><svg class="ico sm"><use href="#i-timer"/></svg></span>
+                <span class="icon-btn acc"><svg class="ico sm"><use href="#i-plus"/></svg></span>
+              </div>
+            </div>
+            <div class="seg-bar">
+              <div class="seg-it act">Active Now</div>
+              <div class="seg-it">Upcoming</div>
+              <div class="seg-it">Calendar</div>
+            </div>
+            <div class="card sm col-s">
+              <div class="row-it"><span class="chk"></span><span class="muted" style="flex:1">OS Lab report</span><span class="tiny">17:00</span></div>
+            </div>
+          </div>
+
+          <!-- Shared ScheduleScanSheet overlay -->
+          <div class="sheet-dim">
+            <div class="sheet is-new">
+              <div class="sheet-handle"></div>
+              <div class="between">
+                <span class="s-title">Import Schedule <span class="tag-new">NEW</span></span>
+                <svg class="ico sm"><use href="#i-close"/></svg>
+              </div>
+              <div class="tiny">1. Choose source</div>
+              <div class="flex gap6">
+                <div class="btn-ghost" style="flex:1;flex-direction:column;gap:2px"><svg class="ico"><use href="#i-camera"/></svg><span>Camera</span></div>
+                <div class="btn-ghost" style="flex:1;flex-direction:column;gap:2px"><svg class="ico"><use href="#i-image"/></svg><span>Gallery</span></div>
+                <div class="btn-ghost" style="flex:1;flex-direction:column;gap:2px"><svg class="ico"><use href="#i-note"/></svg><span>PDF</span></div>
+              </div>
+              <div class="tiny">2. Type</div>
+              <div class="flex gap4" style="flex-wrap:wrap">
+                <span class="pill solid">Timetable</span>
+                <span class="pill track">Work Roster</span>
+                <span class="pill track">Exam Sheet</span>
+              </div>
+              <div class="tiny">3. Confirm rows before saving</div>
+              <div class="recessed col-s">
+                <div class="between" style="font-size:8.5px;font-weight:700"><span>✓ Mon 09:00 · OS Lecture</span><span class="muted">Rm 204</span></div>
+                <div class="between" style="font-size:8.5px;font-weight:700"><span>✓ Tue 11:00 · DBMS Lab</span><span class="muted">Lab 3</span></div>
+              </div>
+              <div class="btn-main"><svg class="ico sm"><use href="#i-check"/></svg>Save 2 Items to Schedule</div>
+              <div class="tiny" style="text-align:center">No AI Pack? Offers optional install + <strong>Enter manually</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> <strong>Upload</strong> pill in Tasks header (and Calendar header) opens shared <code>ScheduleScanSheet</code>.</li>
+          <li><span class="tag-new">NEW</span> Unified <code>ModeBadge</code> under title shows Student / Work / Hybrid labels.</li>
+          <li><span class="tag-new">NEW</span> Confirm sheet lets user edit/uncheck extracted rows before writing to SQLite.</li>
+          <li>Existing <code>Active Now | Upcoming | Calendar</code> segments and Exam Tracker remain untouched.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 3: WIDGET STUDIO PREVIEW ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">3</span>Widget Studio — Default Preview Mode</h2>
+      <span class="sub">Opens locked &amp; pre-arranged immediately; drag &amp; grid activate only after tapping Customize</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD STUDIO -->
+      <div class="col">
+        <div class="col-label">OLD (current V2 code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight">
+            <div class="between">
+              <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="s-title">Widget Studio V2</span></div>
+              <div class="flex gap4"><span class="pill soft">Sticky</span><span class="pill solid">Save</span></div>
+            </div>
+            <div class="flex gap4">
+              <span class="pill track">2×1</span><span class="pill track">4×2</span><span class="pill solid">4×3</span><span class="pill track">2×2</span>
+            </div>
+            <div class="w-canvas grid" style="min-height:140px;display:flex;flex-direction:column;gap:6px">
+              <div class="tiny accent">Grid always on · accidentally draggable</div>
+              <div class="flex gap4" style="flex-wrap:wrap">
+                <span class="w-el">Timer 25:00</span>
+                <span class="w-el">Ring 68%</span>
+                <span class="w-el">Tasks</span>
+                <span class="w-el">Wish</span>
+                <span class="w-el">Mic</span>
+              </div>
+            </div>
+            <div class="flex gap4" style="overflow:hidden">
+              <span class="pill track">Tasks</span><span class="pill track">Mic</span><span class="pill track">Smiley</span><span class="pill track">Wishes</span>
+            </div>
+            <div class="card sm col-s" style="flex:1">
+              <div class="s-title">Long Scroll Drawer…</div>
+              <div class="tiny">Style buried near bottom · no Template setter · no ColorWheel</div>
+              <div class="recessed tiny" style="margin-top:6px">Opacity presets</div>
+              <div class="recessed tiny">Radius presets</div>
+              <div class="recessed tiny">Color harmonies</div>
+            </div>
+            <div class="studio-tabs">
+              <span class="st-tab act">Canvas</span><span class="st-tab">Elem</span><span class="st-tab">Photo</span><span class="st-tab">Style</span><span class="st-tab">Wish</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPGRADED PREVIEW -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Preview — Locked Default)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight" style="justify-content:space-between">
+            <div class="col-s gap8">
+              <div class="between">
+                <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="s-title">Widget Studio</span></div>
+                <div class="flex gap4">
+                  <span class="pill soft">Sticky</span>
+                  <span class="pill solid is-new">Customize <span class="tag-new">NEW</span></span>
+                </div>
+              </div>
+              <div class="flex gap4" style="justify-content:center;margin-top:8px">
+                <span class="pill track">2×1</span><span class="pill track">4×2</span><span class="pill solid">4×3</span><span class="pill track">2×2</span>
+              </div>
+              <div class="w-canvas" style="margin-top:10px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--card-shadow)">
+                <div class="between">
+                  <div>
+                    <div class="tiny">FOCUS BLOCK</div>
+                    <div class="h-title">25:00 · OS Lecture</div>
+                  </div>
+                  <div style="width:36px;height:36px;border-radius:999px;border:4px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:900">68%</div>
+                </div>
+                <div class="col-s" style="gap:3px">
+                  <div class="tiny">○ OS Lab report</div>
+                  <div class="tiny">○ Read Chapter 4</div>
+                </div>
+                <div class="between">
+                  <span class="tiny accent">✨ Stay steady today!</span>
+                  <span class="icon-btn acc" style="width:22px;height:22px"><svg class="ico sm"><use href="#i-mic"/></svg></span>
+                </div>
+              </div>
+              <div class="tiny is-new" style="text-align:center;padding:5px 8px;border-radius:10px">Pre-arranged layout · drag locked until Customize</div>
+            </div>
+
+            <div class="col-s gap6">
+              <div class="btn-main"><svg class="ico sm"><use href="#i-pin"/></svg>Pin to Home Screen</div>
+              <div class="btn-ghost" style="color:var(--accent)">Customize Layout, Icons &amp; Style</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> <code>isEditing</code> defaults to <code>false</code> — opens to a clean, static, pre-arranged preview.</li>
+          <li><span class="tag-new">NEW</span> Grid lines, pan handlers, and drop-off-to-remove stay off until <strong>Customize</strong> is tapped.</li>
+          <li><span class="tag-new">NEW</span> Single clean <strong>Pin to Home Screen</strong> CTA without bottom-buried drawer clutter.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 4: WIDGET STUDIO CUSTOMIZE ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">4</span>Widget Studio — Customize Mode &amp; Icon Picker</h2>
+      <span class="sub">Compact sticky top tab strip directly beneath preview + restored controls + IconSymbolPicker</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD DRAWER -->
+      <div class="col">
+        <div class="col-label">OLD (bottom drawer &amp; hardcoded icons)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight" style="justify-content:space-between">
+            <div class="col-s gap6">
+              <div class="s-title">Old Style Tab (scrolled to bottom)</div>
+              <div class="card sm col-s gap6">
+                <div class="tiny">Surface Style</div>
+                <div class="flex gap4" style="flex-wrap:wrap"><span class="pill solid">Ivory</span><span class="pill track">Glass</span><span class="pill track">OLED</span></div>
+                <div class="tiny">Harmonies (no custom wheel)</div>
+                <div class="flex gap4"><span class="pill track">Coral</span><span class="pill track">Sky</span><span class="pill track">Mint</span></div>
+                <div class="tiny" style="color:var(--danger)">✗ No Template picker setter</div>
+                <div class="tiny" style="color:var(--danger)">✗ No Icon / Symbol Picker</div>
+                <div class="tiny" style="color:var(--danger)">✗ No ColorWheelPicker</div>
+                <div class="tiny" style="color:var(--danger)">✗ No Companion / Mood selector</div>
+              </div>
+            </div>
+            <div class="studio-tabs is-moved">
+              <span class="st-tab">Canvas</span><span class="st-tab">Elem</span><span class="st-tab">Photo</span><span class="st-tab act">Style</span><span class="st-tab">Wish</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPGRADED CUSTOMIZE -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Customize + Top Strip + Picker)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight">
+            <div class="between">
+              <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="s-title">Editing 4×3</span></div>
+              <span class="pill solid">Done</span>
+            </div>
+            <div class="w-canvas grid" style="padding:8px;display:flex;flex-wrap:wrap;gap:5px;min-height:94px">
+              <span class="w-el">Timer 25:00</span>
+              <span class="w-el">Ring 68%</span>
+              <span class="w-el" style="background:var(--accent-soft);border-style:solid"><svg class="ico sm accent"><use href="#i-checkbox"/></svg>Tasks</span>
+              <span class="w-el">Wish</span>
+              <span class="w-el">Mic</span>
+            </div>
+            <!-- Selected element floating chip row -->
+            <div class="flex gap4 is-new" style="justify-content:center;padding:3px;border-radius:999px">
+              <span class="pill solid"><svg class="ico sm"><use href="#i-sparkles"/></svg>Icon</span>
+              <span class="pill"><svg class="ico sm"><use href="#i-palette"/></svg>Color</span>
+              <span class="pill" style="color:var(--danger)"><svg class="ico sm"><use href="#i-close"/></svg>Remove</span>
+            </div>
+            <!-- Sticky TOP tab strip -->
+            <div class="studio-tabs is-moved">
+              <span class="st-tab">Lay</span><span class="st-tab">Elem</span><span class="st-tab act">Icons</span><span class="st-tab">Style</span><span class="st-tab">Photo</span><span class="st-tab">Wish</span>
+            </div>
+            <!-- IconSymbolPicker sheet inline -->
+            <div class="card sm col-s is-new" style="flex:1;padding:8px">
+              <div class="between">
+                <span class="s-title">Icon &amp; Symbol Picker <span class="tag-new">NEW</span></span>
+                <span class="tiny accent">Reset</span>
+              </div>
+              <div class="seg-bar">
+                <div class="seg-it act">Icons</div>
+                <div class="seg-it">Symbols / Emoji</div>
+              </div>
+              <div class="recessed tiny">Search icons…</div>
+              <div class="icon-grid">
+                <div class="ig-cell sel"><svg class="ico sm"><use href="#i-checkbox"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-timer"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-flame"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-sparkles"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-school"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-briefcase"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-mic"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-note"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-pin"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-calendar"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-crop"/></svg></div>
+                <div class="ig-cell"><svg class="ico sm"><use href="#i-layers"/></svg></div>
+              </div>
+              <div class="tiny" style="margin-top:4px">Also restored: Template picker · ColorWheel · Companion/Mood</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-moved">MOVED</span> Compact sticky tab strip moved right <strong>under the preview</strong>: <code>Layout | Elements | Icons | Style | Photo | Wishes</code>.</li>
+          <li><span class="tag-new">NEW</span> Element tap bar: <strong>Icon · Color · Remove</strong>.</li>
+          <li><span class="tag-new">NEW</span> <code>IconSymbolPicker</code> (Ionicons + Emoji) saves to <code>config.iconOverrides</code> inside <code>widget_config_json</code> (no DB change).</li>
+          <li>Restored missing Template picker, <code>ColorWheelPicker</code>, Companion/Mood selector, and Reset to default.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 5: NOTES & VOICE ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">5</span>Notes &amp; Voice Notes (+ Sticky Switcher)</h2>
+      <span class="sub">Preserves book editor, mic &amp; Sticky S/M/L; adds Original | Polished toggle &amp; visible dock</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD NOTES -->
+      <div class="col">
+        <div class="col-label">OLD (current code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight">
+            <div class="between">
+              <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="h-title">Notes</span></div>
+              <span class="pill solid">+ New</span>
+            </div>
+            <div class="seg-bar">
+              <div class="seg-it act">Full Notes</div>
+              <div class="seg-it">Key Hints</div>
+            </div>
+            <div class="card sm between">
+              <span class="muted">Live Mic · Auto-detect</span>
+              <span class="icon-btn acc"><svg class="ico sm"><use href="#i-mic"/></svg></span>
+            </div>
+            <div class="card sm col-s" style="flex:1">
+              <div class="tiny">PAGE 1 / 3 · Raw Transcript</div>
+              <div class="muted" style="line-height:1.45;margin-top:4px">"Um like submit the OS lab report actually no I mean on Friday at 5 pm, uh also read chapter four."</div>
+              <div class="tiny" style="margin-top:10px;color:var(--danger)">✗ No Original / Polished toggle</div>
+              <div class="tiny" style="color:var(--danger)">✗ Hidden route (no dock)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPGRADED NOTES -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Surgical Template 3)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="between">
+              <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="h-title">Notes</span></div>
+              <div class="flex gap4">
+                <span class="pill soft is-new"><svg class="ico sm"><use href="#i-pin"/></svg>Sticky</span>
+                <span class="pill solid">+ New</span>
+              </div>
+            </div>
+            <div class="seg-bar">
+              <div class="seg-it act">Full Notes</div>
+              <div class="seg-it">Key Hints</div>
+            </div>
+            <div class="card sm between">
+              <span class="muted">Live Mic · Auto-detect</span>
+              <span class="icon-btn acc"><svg class="ico sm"><use href="#i-mic"/></svg></span>
+            </div>
+            <div class="card sm col-s">
+              <div class="between">
+                <span class="tiny">PAGE 1 / 3</span>
+                <div class="seg-bar is-new" style="width:128px;padding:2px">
+                  <div class="seg-it" style="font-size:7.5px">Original</div>
+                  <div class="seg-it act" style="font-size:7.5px">Polished</div>
+                </div>
+              </div>
+              <div style="font-size:10px;font-weight:700;color:var(--text);line-height:1.45;margin-top:4px">Submit the OS lab report on Friday at 5:00 PM. Also read Chapter 4.</div>
+              <div class="between" style="margin-top:6px">
+                <span class="tiny accent">Cleaned via voiceCleaner.js</span>
+                <span class="pill soft">Use polished</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="float-dock-wrap is-new">
+            <div class="float-pill">
+              <div class="f-tab"><svg class="ico"><use href="#i-home"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-checkbox"/></svg></div>
+              <div class="f-tab act"><svg class="ico"><use href="#i-note"/></svg><span class="dot"></span></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            </div>
+            <div class="ai-orb"><svg class="ico lg"><use href="#i-mic"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> <strong>Original | Polished</strong> toggle per note/page (computed live via <code>voiceCleaner.js</code>, zero DB migration).</li>
+          <li><span class="tag-new">NEW</span> <strong>Sticky</strong> pill in Notes header (and <strong>Voice</strong> pill in StickyNotes header) for 1-tap jump.</li>
+          <li><span class="tag-new">NEW</span> Floating Dock stays visible on Notes &amp; Sticky Notes.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 6: AI ASSISTANT ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">6</span>AI Assistant &amp; Voice Companion</h2>
+      <span class="sub">Brand-new lightweight hidden route reachable in 1 tap (orb) or long-press (instant voice)</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD PLACEHOLDER -->
+      <div class="col">
+        <div class="col-label">OLD (current code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight" style="justify-content:center">
+            <div class="placeholder-box">
+              <svg class="ico xl"><use href="#i-sparkles"/></svg>
+              <div class="s-title">No Assistant Screen</div>
+              <div class="muted">Offline AI scanner was hidden inside Settings §6 with no chat or voice companion entry point.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPGRADED ASSISTANT -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (New AssistantScreen)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen tight is-new" style="justify-content:space-between;border-radius:0 0 28px 28px">
+            <div class="col-s gap8">
+              <div class="between">
+                <div class="flex gap4"><span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span><span class="h-title">Assistant</span></div>
+                <span class="pill soft">Offline · Tier 1</span>
+              </div>
+              <div class="col-s gap6" style="margin-top:6px">
+                <div class="bubble-bot">Hi Alex! Ask about due tasks, plan your week, or scan a timetable photo.</div>
+                <div class="bubble-usr">What’s due tomorrow?</div>
+                <div class="bubble-bot">
+                  <div style="font-weight:800;margin-bottom:3px">2 items due Sat 03 Jan:</div>
+                  <div>• OS Lab report (Urgent)</div>
+                  <div>• DBMS Quiz Ch.3</div>
+                </div>
+                <div class="card sm col-s" style="border-color:var(--accent)">
+                  <div class="tiny accent">CONFIRM BEFORE SAVING</div>
+                  <div class="s-title">Add Reminder: OS Lab @ 4pm</div>
+                  <div class="flex gap6" style="margin-top:4px">
+                    <div class="btn-ghost" style="flex:1">Cancel</div>
+                    <div class="btn-main" style="flex:1;padding:6px">Save</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-s gap6">
+              <div class="flex gap4" style="flex-wrap:wrap">
+                <span class="pill track">Due tomorrow?</span>
+                <span class="pill track">Plan exam week</span>
+                <span class="pill track">Scan timetable</span>
+              </div>
+              <div class="flex gap6">
+                <div class="recessed muted" style="flex:1">Ask or speak…</div>
+                <span class="icon-btn acc" style="width:32px;height:32px"><svg class="ico"><use href="#i-mic"/></svg></span>
+                <span class="icon-btn soft" style="width:32px;height:32px"><svg class="ico"><use href="#i-send"/></svg></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> Lightweight <code>AssistantScreen.js</code> with explicit <strong>Offline · Tier 1 / Tier 2</strong> badge.</li>
+          <li><span class="tag-new">NEW</span> Every SQLite write requires tapping <strong>Save</strong> on a Confirm Card (never silently mutates DB).</li>
+          <li><span class="tag-new">NEW</span> Reached via Floating Orb tap (or long-press for <code>autoListen: true</code> instant voice).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ROW 7: SETTINGS ================= -->
+  <section class="row-card">
+    <div class="row-head">
+      <h2><span class="num">7</span>Settings &amp; Workspace</h2>
+      <span class="sub">Keeps all 6 groups &amp; keeps Developer Portal hidden/locked; adds Dock Style row &amp; shared Scanner link</span>
+    </div>
+    <div class="row-body">
+      <!-- OLD SETTINGS -->
+      <div class="col">
+        <div class="col-label">OLD (current code)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div>
+              <div class="eyebrow">AMG FOCUS FLOW</div>
+              <div class="h-title">Settings &amp; Workspace</div>
+            </div>
+            <div class="set-grp"><span>1. Account &amp; Multi-Device</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>2. Theme Kit &amp; Widget Studio</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>Mode, Work Hours &amp; Wishes</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>3. Focus Tracks &amp; Targets</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>4. Smart Daily Rituals &amp; Alerts</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>5. Security &amp; Account</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>6. Offline AI Pack (Optional)</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+          </div>
+          <nav class="old-tabs">
+            <div class="old-tab"><svg class="ico"><use href="#i-home"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-checkbox"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-calendar"/></svg></div>
+            <div class="old-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            <div class="old-tab act"><svg class="ico"><use href="#i-settings"/></svg><span class="dot"></span></div>
+          </nav>
+        </div>
+      </div>
+
+      <!-- UPGRADED SETTINGS -->
+      <div class="col">
+        <div class="col-label up">UPGRADED (Surgical Template 3)</div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="flex gap6">
+              <span class="icon-btn"><svg class="ico sm"><use href="#i-back"/></svg></span>
+              <div>
+                <div class="eyebrow">AMG FOCUS FLOW</div>
+                <div class="h-title">Settings &amp; Workspace</div>
+              </div>
+            </div>
+            <div class="set-grp"><span>1. Account &amp; Multi-Device</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="card sm col-s gap4">
+              <div class="between"><span class="s-title">2. Theme Kit &amp; Widget Studio</span></div>
+              <div class="recessed between is-new"><span class="tiny">Home Dock Style (shape &amp; color)</span><span class="tag-new">NEW</span></div>
+              <div class="recessed between"><span class="tiny">Widget Studio</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            </div>
+            <div class="set-grp"><span>Mode, Work Hours &amp; Wishes</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>3. Focus Tracks &amp; Targets</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>4. Smart Daily Rituals &amp; Alerts</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp"><span>5. Security &amp; Account</span><svg class="ico sm"><use href="#i-chevron-r"/></svg></div>
+            <div class="set-grp is-moved"><span>6. Schedule Import &amp; AI Pack</span><svg class="ico sm"><use href="#i-upload"/></svg></div>
+            <div class="tiny" style="text-align:center;opacity:0.7">Developer Portal stays hidden &amp; locked.</div>
+          </div>
+
+          <div class="float-dock-wrap">
+            <div class="float-pill">
+              <div class="f-tab"><svg class="ico"><use href="#i-home"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-checkbox"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-note"/></svg></div>
+              <div class="f-tab"><svg class="ico"><use href="#i-stats"/></svg></div>
+            </div>
+            <div class="ai-orb"><svg class="ico lg"><use href="#i-sparkles"/></svg></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <h3>What changed</h3>
+        <ul>
+          <li><span class="tag-new">NEW</span> Group 2 surfaces <strong>Home Dock Style</strong> (circle/squircle/rounded/pill &amp; colors) alongside Widget Studio.</li>
+          <li><span class="tag-moved">MOVED</span> Group 6 renamed <strong>Schedule Import &amp; Offline AI Pack</strong> and reuses the shared <code>ScheduleScanSheet</code>.</li>
+          <li>All 6 groups stay intact; <strong>Developer Portal remains hidden &amp; locked</strong>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="footer-note">Open <code>docs/ui_before_after_preview.html</code> directly in any browser. Companion spec: <code>docs/UI_DESIGN_SPEC.md</code>. Stats &amp; Onboarding remain 100% unchanged.</p>
+</main>
+
+<script>
+  const ACCENTS = {
+    coral:   { light: '#FF5A36', dark: '#FF8A70' },
+    sky:     { light: '#38BDF8', dark: '#7DD3FC' },
+    sage:    { light: '#34D399', dark: '#6EE7B7' },
+    peacock: { light: '#0D9488', dark: '#2DD4BF' },
+  };
+  function hexToRgba(hex, a) {
+    const c = hex.replace('#', '');
+    return `rgba(${parseInt(c.slice(0,2),16)}, ${parseInt(c.slice(2,4),16)}, ${parseInt(c.slice(4,6),16)}, ${a})`;
+  }
+  const body = document.body;
+  const btnLight = document.getElementById('btn-light');
+  const btnAmoled = document.getElementById('btn-amoled');
+  const accentSel = document.getElementById('accent-sel');
+
+  function applyTheme() {
+    const isDark = body.dataset.theme === 'amoled';
+    const pair = ACCENTS[accentSel.value] || ACCENTS.coral;
+    const acc = isDark ? pair.dark : pair.light;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', acc);
+    root.setProperty('--accent-soft', hexToRgba(acc, isDark ? 0.20 : 0.14));
+    root.setProperty('--accent-border', hexToRgba(acc, isDark ? 0.28 : 0.18));
+    root.setProperty('--card-border', `1px solid ${hexToRgba(acc, isDark ? 0.28 : 0.12)}`);
+    btnLight.classList.toggle('active', !isDark);
+    btnAmoled.classList.toggle('active', isDark);
+  }
+  btnLight.addEventListener('click', () => { body.dataset.theme = 'light'; applyTheme(); });
+  btnAmoled.addEventListener('click', () => { body.dataset.theme = 'amoled'; applyTheme(); });
+  accentSel.addEventListener('change', applyTheme);
+  applyTheme();
+</script>
+</body>
+</html>

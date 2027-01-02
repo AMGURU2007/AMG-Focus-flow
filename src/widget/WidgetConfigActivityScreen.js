@@ -2,7 +2,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppProvider } from '../context/AppContext';
-import WidgetStudioScreen from '../screens/WidgetStudioScreen';
+import StudioV2Screen from '../features/widgetStudio/StudioV2Screen';
 
 /**
  * Native Android Widget Reconfiguration Activity screen.
@@ -13,7 +13,7 @@ export default function WidgetConfigActivityScreen({ widgetInfo, renderWidget, s
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <WidgetStudioScreen
+        <StudioV2Screen
           widgetConfigMode={{ widgetInfo, renderWidget, setResult }}
         />
       </AppProvider>

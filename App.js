@@ -22,26 +22,27 @@ import AppLogoIcon from './src/components/AppLogoIcon';
 import AppTourOverlay from './src/components/AppTourOverlay';
 import CelebrationBurst from './src/components/CelebrationBurst';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import FloatingAiOrb from './src/components/FloatingAiOrb';
 import NeuButton from './src/components/NeuButton';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { authenticateUser } from './src/services/securityService';
 import HomeScreen from './src/screens/HomeScreen';
-import TasksScreen from './src/screens/TasksScreen';
-import CalendarScreen from './src/screens/CalendarScreen';
-import NotesScreen from './src/screens/NotesScreen';
-import StatsScreen from './src/screens/StatsScreen';
-import StickyNotesScreen from './src/screens/StickyNotesScreen';
 import QuickAddModalScreen from './src/screens/QuickAddModalScreen';
-import ThemeSettingsScreen from './src/screens/ThemeSettingsScreen';
-import WidgetStudioScreen from './src/screens/WidgetStudioScreen';
-import SettingsScreen from './src/screens/SettingsScreen';
 import { pinAndroidWidget } from './src/widget/widgetBridge';
 import { isFlagOn } from './src/config/featureFlags';
 import SignInScreen from './src/screens/SignInScreen';
-import DeveloperLoginScreen from './src/screens/DeveloperLoginScreen';
-import DeveloperDashboardScreen from './src/screens/DeveloperDashboardScreen';
 import OnboardingSlidesScreen from './src/screens/OnboardingSlidesScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
+
+const getTasksScreen = () => require('./src/screens/TasksScreen').default;
+const getCalendarScreen = () => require('./src/screens/CalendarScreen').default;
+const getStatsScreen = () => require('./src/screens/StatsScreen').default;
+const getSettingsScreen = () => require('./src/screens/SettingsScreen').default;
+const getNotesScreen = () => require('./src/screens/NotesScreen').default;
+const getStickyNotesScreen = () => require('./src/screens/StickyNotesScreen').default;
+const getWidgetStudioScreen = () => require('./src/features/widgetStudio/StudioV2Screen').default;
+const getThemeSettingsScreen = () => require('./src/screens/ThemeSettingsScreen').default;
+const getAssistantScreen = () => require('./src/screens/AssistantScreen').default;
 
 const Tab = createBottomTabNavigator();
 const navigationRef = createNavigationContainerRef();
@@ -64,7 +65,8 @@ function NeuBottomTabBar({ state, navigation }) {
     currentRouteName === 'Notes' ||
     currentRouteName === 'WidgetStudio' ||
     currentRouteName === 'ThemeSettings' ||
-    currentRouteName === 'StickyNotes'
+    currentRouteName === 'StickyNotes' ||
+    currentRouteName === 'Assistant'
   ) {
     return null;
   }
@@ -161,6 +163,7 @@ function MainShell() {
   } = useApp();
   const [locked, setLocked] = useState(false);
   const [checkedInitialLock, setCheckedInitialLock] = useState(false);
+  const [activeRouteName, setActiveRouteName] = useState('Home');
   // Lazy require: only evaluated when __DEV__ or an authenticated developer session is active.
   const canShowDevMonitor = (__DEV__ || Boolean(devSession)) && isFlagOn(settings, 'dev_monitor');
   const DevMonitorOverlay = canShowDevMonitor ? require('./src/dev/DevMonitorOverlay').default : null;
@@ -261,6 +264,7 @@ function MainShell() {
   }
 
   if (devSession) {
+    const DeveloperDashboardScreen = require('./src/screens/DeveloperDashboardScreen').default;
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <DeveloperDashboardScreen />
@@ -272,6 +276,7 @@ function MainShell() {
   }
 
   if (devLoginVisible) {
+    const DeveloperLoginScreen = require('./src/screens/DeveloperLoginScreen').default;
     return <DeveloperLoginScreen />;
   }
 
@@ -312,9 +317,29 @@ function MainShell() {
     return <OnboardingSlidesScreen onComplete={completeOnboarding} />;
   }
 
+  const syncCurrentRoute = () => {
+    try {
+      const current = navigationRef.getCurrentRoute()?.name;
+      if (current) setActiveRouteName(current);
+    } catch {
+      // ignore
+    }
+  };
+
+  const showFloatingOrb =
+    Boolean(TAB_ICONS[activeRouteName]) &&
+    !quickAddMode &&
+    !tourVisible &&
+    !needsSignIn;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NavigationContainer ref={navigationRef} theme={navTheme}>
+      <NavigationContainer
+        ref={navigationRef}
+        theme={navTheme}
+        onReady={syncCurrentRoute}
+        onStateChange={syncCurrentRoute}
+      >
         <StatusBar style={theme.isDark ? 'light' : 'dark'} backgroundColor={theme.bg} />
         <Tab.Navigator
           screenOptions={{
@@ -327,16 +352,32 @@ function MainShell() {
           tabBar={(props) => <NeuBottomTabBar {...props} />}
         >
           <Tab.Screen name="Home" component={HomeScreen} />
-          <Tab.Screen name="Tasks" component={TasksScreen} />
-          <Tab.Screen name="Calendar" component={CalendarScreen} />
-          <Tab.Screen name="Stats" component={StatsScreen} />
-          <Tab.Screen name="Settings" component={SettingsScreen} />
-          <Tab.Screen name="Notes" component={NotesScreen} options={{ unmountOnBlur: true }} />
-          <Tab.Screen name="StickyNotes" component={StickyNotesScreen} options={{ unmountOnBlur: true }} />
-          <Tab.Screen name="WidgetStudio" component={WidgetStudioScreen} options={{ unmountOnBlur: true }} />
-          <Tab.Screen name="ThemeSettings" component={ThemeSettingsScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="Tasks" getComponent={getTasksScreen} />
+          <Tab.Screen name="Calendar" getComponent={getCalendarScreen} />
+          <Tab.Screen name="Stats" getComponent={getStatsScreen} />
+          <Tab.Screen name="Settings" getComponent={getSettingsScreen} />
+          <Tab.Screen name="Notes" getComponent={getNotesScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="StickyNotes" getComponent={getStickyNotesScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="WidgetStudio" getComponent={getWidgetStudioScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="ThemeSettings" getComponent={getThemeSettingsScreen} options={{ unmountOnBlur: true }} />
+          <Tab.Screen name="Assistant" getComponent={getAssistantScreen} options={{ unmountOnBlur: true }} />
         </Tab.Navigator>
       </NavigationContainer>
+
+      <FloatingAiOrb
+        visible={showFloatingOrb}
+        theme={theme}
+        onPress={() => {
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('Assistant');
+          }
+        }}
+        onLongPress={() => {
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('Assistant', { autoListen: true });
+          }
+        }}
+      />
 
       {quickAddMode ? <QuickAddModalScreen /> : null}
 

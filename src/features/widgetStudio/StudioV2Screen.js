@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppLogoIcon from '../../components/AppLogoIcon';
+import NeuButton from '../../components/NeuButton';
+import NeuCard from '../../components/NeuCard';
 import { useApp, useTimerSeconds } from '../../context/AppContext';
 import { setWidgetNoteMapping } from '../../db/database';
 import {
@@ -38,7 +40,8 @@ import {
 } from '../../widget/widgetBridge';
 import StickyStylePopup from '../stickyNotes/StickyStylePopup';
 import CanvasBoard from './CanvasBoard';
-import ElementsPalette from './ElementsPalette';
+import ElementsPalette, { PALETTE_ELEMENTS } from './ElementsPalette';
+import IconSymbolPicker from './IconSymbolPicker';
 import StudioDrawer from './StudioDrawer';
 import { buildDefaultLayoutV2, clampCell, parseLayoutV2 } from './gridMath';
 import { pickAndCropWidgetPhoto } from './photoCrop';
@@ -71,11 +74,15 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
     return '4x3';
   }, [settings.widget_shape]);
 
-  const [activeTab, setActiveTab] = useState('canvas');
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedElement, setSelectedElement] = useState(null);
+  const [iconPickerKey, setIconPickerKey] = useState(null);
+  const [showColorWheel, setShowColorWheel] = useState(false);
+  const [activeTab, setActiveTab] = useState('layout');
   const [stickyMenuOpen, setStickyMenuOpen] = useState(false);
   const [toastBanner, setToastBanner] = useState('');
 
-  const [templateId] = useState(settings.widget_template_id || 'classic');
+  const [templateId, setTemplateId] = useState(settings.widget_template_id || 'classic');
   const [previewSize, setPreviewSize] = useState(initialSizeId);
   const [shapeId, setShapeId] = useState(settings.widget_shape || 'card_4x3');
   const [surfaceStyle, setSurfaceStyle] = useState(settings.widget_surface_style || 'minimal_ivory');
@@ -363,8 +370,42 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
     } else {
       setConfig((p) => ({ ...p, [elKey]: false }));
     }
+    if (selectedElement === elKey) setSelectedElement(null);
     showToast('Element removed');
   };
+
+  const handleSelectIconOverride = (elKey, override) => {
+    setConfig((prev) => ({
+      ...prev,
+      iconOverrides: {
+        ...(prev.iconOverrides || {}),
+        [elKey]: override,
+      },
+    }));
+    showToast('Icon updated');
+  };
+
+  const handleResetIconOverride = (elKey) => {
+    setConfig((prev) => {
+      const next = { ...(prev.iconOverrides || {}) };
+      delete next[elKey];
+      return { ...prev, iconOverrides: next };
+    });
+    showToast('Icon reset to default');
+  };
+
+  const handleToggleCustomize = async () => {
+    if (isEditing) {
+      await handleApplyAndRefresh();
+      setIsEditing(false);
+      setSelectedElement(null);
+    } else {
+      setIsEditing(true);
+    }
+  };
+
+  const activeIconPickerMeta = PALETTE_ELEMENTS.find((el) => el.key === iconPickerKey);
+  const iconOverrides = config.iconOverrides && typeof config.iconOverrides === 'object' ? config.iconOverrides : {};
 
   const isElementOn = (key) => {
     if (key === 'showWishes') return showWishesGlobal && config.showWishes !== false;
@@ -389,9 +430,9 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
           <AppLogoIcon size={28} theme={theme} showRing />
         </View>
         <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={[styles.title, { color: theme.text }]}>Widget Studio V2</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Widget Studio</Text>
           <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
-            Snap-to-grid canvas · drag or drop off to remove
+            {isEditing ? 'Tap element for Icon/Color · Drag to snap' : 'Pre-arranged live preview'}
           </Text>
         </View>
         <TouchableOpacity
@@ -401,8 +442,10 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
           <Ionicons name="document-text-outline" size={13} color={theme.accent} />
           <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.accent }}>Sticky</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleApplyAndRefresh} style={[styles.saveTopBtn, { backgroundColor: accent }]}>
-          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>Save</Text>
+        <TouchableOpacity onPress={handleToggleCustomize} style={[styles.saveTopBtn, { backgroundColor: accent }]}>
+          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
+            {isEditing ? 'Done' : 'Customize'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -414,6 +457,16 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
       ) : null}
 
       <CanvasBoard
+        editable={isEditing}
+        selectedElement={selectedElement}
+        onSelectElement={setSelectedElement}
+        iconOverrides={iconOverrides}
+        onOpenElementIcon={(elKey) => setIconPickerKey(elKey)}
+        onOpenElementColor={() => {
+          setActiveTab('style');
+          setShowColorWheel(true);
+        }}
+        onRemoveSelected={handleRemoveElement}
         sizeSpec={sizeSpec}
         onSelectSize={handleSelectSize}
         theme={theme}
@@ -438,59 +491,122 @@ export default function StudioV2Screen({ navigation, widgetConfigMode = null }) 
         stickyStyle={stickyStyle}
       />
 
-      <ElementsPalette accent={accent} theme={theme} isElementOn={isElementOn} onToggle={toggleElement} />
+      {isEditing ? (
+        <>
+          <ElementsPalette
+            accent={accent}
+            theme={theme}
+            isElementOn={isElementOn}
+            onToggle={toggleElement}
+            iconOverrides={iconOverrides}
+          />
 
-      <StudioDrawer
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        bottomInset={insets.bottom}
+          <StudioDrawer
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            bottomInset={insets.bottom}
+            theme={theme}
+            palette={palette}
+            accent={accent}
+            sizeSpec={sizeSpec}
+            templateId={templateId}
+            onSelectTemplate={setTemplateId}
+            config={config}
+            setConfig={setConfig}
+            surfaceStyle={surfaceStyle}
+            setSurfaceStyle={setSurfaceStyle}
+            bgPhotoUri={bgPhotoUri}
+            onPickPhoto={handlePickPhoto}
+            onClearPhoto={() => {
+              setBgPhotoUri('');
+              if (surfaceStyle === 'custom_photo') setSurfaceStyle('minimal_ivory');
+            }}
+            bgOverlayMode={bgOverlayMode}
+            setBgOverlayMode={setBgOverlayMode}
+            bgOverlayOpacity={bgOverlayOpacity}
+            setBgOverlayOpacity={setBgOverlayOpacity}
+            opacityVal={opacityVal}
+            companionId={companionId}
+            onSelectCompanion={(nextKey) => {
+              saveSettingValue('companion_id', nextKey);
+              showToast('Companion updated');
+            }}
+            previewMood={previewMood}
+            onSelectMood={setPreviewMood}
+            iconOverrides={iconOverrides}
+            onOpenIconPicker={(elKey) => setIconPickerKey(elKey)}
+            onResetIconOverride={handleResetIconOverride}
+            showColorWheel={showColorWheel}
+            onToggleColorWheel={() => setShowColorWheel((v) => !v)}
+            showWishesGlobal={showWishesGlobal}
+            setShowWishesGlobal={(nextVal) => {
+              const next = Boolean(nextVal);
+              setShowWishesGlobal(next);
+              saveSettingValue('show_wishes', next ? 'true' : 'false');
+            }}
+            dailyWish={dailyWish}
+            wishLine={wishLine}
+            birthdayMMDD={birthdayMMDD}
+            anniversaryMMDD={anniversaryMMDD}
+            birthdayPreview={occasionPreviews.birthday}
+            anniversaryPreview={occasionPreviews.anniversary}
+            onChangeBirthday={(v) => {
+              setBirthdayMMDD(v);
+              saveSettingValue('user_birthday_mmdd', v);
+            }}
+            onChangeAnniversary={(v) => {
+              setAnniversaryMMDD(v);
+              saveSettingValue('user_anniversary_mmdd', v);
+            }}
+            isElementOn={isElementOn}
+            onToggleElement={toggleElement}
+            onPinSelected={() => handlePinProvider(sizeSpec.provider)}
+            onResetGrid={() => {
+              setLayoutV2(buildDefaultLayoutV2(sizeSpec.id));
+              showToast('Canvas grid reset');
+            }}
+            onShowToast={showToast}
+          />
+        </>
+      ) : (
+        <View style={styles.previewActions}>
+          <NeuCard theme={theme} radius={18} padding={14}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text, marginBottom: 4 }}>
+              Ready to Pin ({sizeSpec.label})
+            </Text>
+            <Text style={{ fontSize: 11, color: theme.textMuted, marginBottom: 12 }}>
+              Your widget is pre-arranged with a balanced layout. Pin it immediately or tap Customize to edit icons, colors, and layout.
+            </Text>
+            <View style={{ gap: 8 }}>
+              <NeuButton
+                label="Pin to Home Screen"
+                variant="coral"
+                theme={theme}
+                onPress={() => handlePinProvider(sizeSpec.provider)}
+              />
+              <NeuButton
+                label="Customize Layout, Icons & Style"
+                theme={theme}
+                onPress={() => setIsEditing(true)}
+              />
+            </View>
+          </NeuCard>
+        </View>
+      )}
+
+      <IconSymbolPicker
+        visible={Boolean(iconPickerKey)}
+        onClose={() => setIconPickerKey(null)}
         theme={theme}
-        palette={palette}
         accent={accent}
-        sizeSpec={sizeSpec}
-        config={config}
-        setConfig={setConfig}
-        surfaceStyle={surfaceStyle}
-        setSurfaceStyle={setSurfaceStyle}
-        bgPhotoUri={bgPhotoUri}
-        onPickPhoto={handlePickPhoto}
-        onClearPhoto={() => {
-          setBgPhotoUri('');
-          if (surfaceStyle === 'custom_photo') setSurfaceStyle('minimal_ivory');
+        elementLabel={activeIconPickerMeta?.label || 'Element'}
+        currentOverride={iconPickerKey ? iconOverrides[iconPickerKey] : null}
+        onSelect={(ov) => {
+          if (iconPickerKey) handleSelectIconOverride(iconPickerKey, ov);
         }}
-        bgOverlayMode={bgOverlayMode}
-        setBgOverlayMode={setBgOverlayMode}
-        bgOverlayOpacity={bgOverlayOpacity}
-        setBgOverlayOpacity={setBgOverlayOpacity}
-        opacityVal={opacityVal}
-        showWishesGlobal={showWishesGlobal}
-        setShowWishesGlobal={(nextVal) => {
-          const next = Boolean(nextVal);
-          setShowWishesGlobal(next);
-          saveSettingValue('show_wishes', next ? 'true' : 'false');
+        onReset={() => {
+          if (iconPickerKey) handleResetIconOverride(iconPickerKey);
         }}
-        dailyWish={dailyWish}
-        wishLine={wishLine}
-        birthdayMMDD={birthdayMMDD}
-        anniversaryMMDD={anniversaryMMDD}
-        birthdayPreview={occasionPreviews.birthday}
-        anniversaryPreview={occasionPreviews.anniversary}
-        onChangeBirthday={(v) => {
-          setBirthdayMMDD(v);
-          saveSettingValue('user_birthday_mmdd', v);
-        }}
-        onChangeAnniversary={(v) => {
-          setAnniversaryMMDD(v);
-          saveSettingValue('user_anniversary_mmdd', v);
-        }}
-        isElementOn={isElementOn}
-        onToggleElement={toggleElement}
-        onPinSelected={() => handlePinProvider(sizeSpec.provider)}
-        onResetGrid={() => {
-          setLayoutV2(buildDefaultLayoutV2(sizeSpec.id));
-          showToast('Canvas grid reset');
-        }}
-        onShowToast={showToast}
       />
 
       <StickyStylePopup
@@ -540,5 +656,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 10,
     backgroundColor: 'rgba(16,185,129,0.14)',
+  },
+  previewActions: {
+    paddingHorizontal: 14,
+    marginTop: 14,
   },
 });

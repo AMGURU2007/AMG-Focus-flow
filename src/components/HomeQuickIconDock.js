@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Animated,
   PanResponder,
@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { hexToRgba } from '../theme/tokens';
 
 export const DEFAULT_DOCK_ORDER = [
+  'scan',
   'task',
   'pomodoro',
   'themes',
@@ -37,6 +38,7 @@ const DOCK_STYLES = [
 ];
 
 const VIBRANT_COLORS = {
+  scan: '#0EA5E9',
   task: '#FF5A36',
   pomodoro: '#10B981',
   themes: '#8B5CF6',
@@ -73,7 +75,7 @@ function DraggableDockTile({
   editMode,
   onMove,
 }) {
-  const dragX = useRef(new Animated.Value(0)).current;
+  const [dragX] = useState(() => new Animated.Value(0));
   const [dragging, setDragging] = useState(false);
 
   const responder = useMemo(

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
@@ -25,6 +25,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
 import { useApp } from '../context/AppContext';
+import { cleanVoiceTranscript } from '../features/voice/voiceCleaner';
 import {
   exportNoteAsPdf,
   exportNoteAsTxt,
@@ -151,7 +152,9 @@ export default function NotesScreen({ navigation }) {
   const [redoStack, setRedoStack] = useState([]);
   const [rawText, setRawText] = useState('');
   const [cleanedText, setCleanedText] = useState('');
-  const [showOriginalText, setShowOriginalText] = useState(false);
+  const [showOriginalText, setShowOriginalText] = useState(
+    settings?.voice_note_view_mode === 'original'
+  );
 
   const nativeSpeechReady = isNativeSpeechAvailable();
   const activeNote = voiceNotes[pageIndex] || null;
@@ -642,6 +645,24 @@ export default function NotesScreen({ navigation }) {
   };
 
   const displayedContent = mergeCommittedAndInterim(committedText, liveInterimText);
+  const livePolishedContent = useMemo(() => {
+    const source = rawText || displayedContent || '';
+    if (!source.trim()) return '';
+    return cleanedText || cleanVoiceTranscript(source).cleaned || source;
+  }, [cleanedText, rawText, displayedContent]);
+
+  const handleSelectViewMode = (nextOriginal) => {
+    setShowOriginalText(nextOriginal);
+    saveSettingValue('voice_note_view_mode', nextOriginal ? 'original' : 'polished');
+  };
+
+  const handleUsePolished = () => {
+    if (!livePolishedContent || livePolishedContent === committedText) return;
+    handleManualBodyChange(livePolishedContent);
+    setCleanedText(livePolishedContent);
+    handleSelectViewMode(false);
+    setStatusNotice('Polished transcript applied to note.');
+  };
   const isHearing = isListening && audioLevel >= HEARING_THRESHOLD;
   const statusDotColor = isHearing
     ? '#10B981'
@@ -702,14 +723,30 @@ export default function NotesScreen({ navigation }) {
               </Text>
             </View>
 
-            <TouchableOpacity
-              onPress={handleNewPage}
-              accessibilityLabel="New Note Page"
-              style={[styles.newPageBtn, { backgroundColor: theme.accent }]}
-            >
-              <Ionicons name="add" size={18} color="#FFFFFF" />
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>New</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  stopMic();
+                  navigation.navigate('StickyNotes');
+                }}
+                accessibilityLabel="Open Sticky Notes"
+                style={[
+                  styles.stickyLinkBtn,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+              >
+                <Ionicons name="document-text-outline" size={14} color={theme.accent} />
+                <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '800' }}>Sticky</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleNewPage}
+                accessibilityLabel="New Note Page"
+                style={[styles.newPageBtn, { backgroundColor: theme.accent }]}
+              >
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>New</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Full Notes vs Key Hints Only */}
@@ -1072,31 +1109,43 @@ export default function NotesScreen({ navigation }) {
                 <Ionicons name="copy-outline" size={15} color={theme.accent} />
               </TouchableOpacity>
               <View style={{ flex: 1 }} />
-              {rawText && cleanedText && rawText !== cleanedText ? (
+              <View
+                style={[
+                  styles.polishSeg,
+                  { backgroundColor: theme.trackBg, borderColor: theme.accentBorderRecessed },
+                ]}
+              >
                 <TouchableOpacity
-                  onPress={() => setShowOriginalText((p) => !p)}
-                  accessibilityLabel="Toggle original or polished transcript"
-                  style={[
-                    styles.toolBtn,
-                    {
-                      paddingHorizontal: 9,
-                      backgroundColor: showOriginalText ? theme.trackBg : 'rgba(16,185,129,0.16)',
-                      borderWidth: 1,
-                      borderColor: showOriginalText ? theme.accentBorderRecessed : '#10B981',
-                    },
-                  ]}
+                  onPress={() => handleSelectViewMode(true)}
+                  accessibilityLabel="View Original Transcript"
+                  style={[styles.polishSegBtn, showOriginalText && { backgroundColor: theme.accent }]}
                 >
                   <Text
                     style={{
-                      fontSize: 10.5,
+                      fontSize: 10,
                       fontWeight: '800',
-                      color: showOriginalText ? theme.text : '#10B981',
+                      color: showOriginalText ? '#FFFFFF' : theme.textMuted,
                     }}
                   >
-                    {showOriginalText ? 'Original' : 'Polished'}
+                    Original
                   </Text>
                 </TouchableOpacity>
-              ) : null}
+                <TouchableOpacity
+                  onPress={() => handleSelectViewMode(false)}
+                  accessibilityLabel="View Polished Transcript"
+                  style={[styles.polishSegBtn, !showOriginalText && { backgroundColor: theme.accent }]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: !showOriginalText ? '#FFFFFF' : theme.textMuted,
+                    }}
+                  >
+                    Polished
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <TouchableOpacity
                 onPress={handleDeletePage}
                 accessibilityLabel="Delete page"
@@ -1105,6 +1154,25 @@ export default function NotesScreen({ navigation }) {
                 <Ionicons name="trash-outline" size={15} color={theme.danger} />
               </TouchableOpacity>
             </View>
+
+            {!showOriginalText && livePolishedContent && livePolishedContent !== displayedContent ? (
+              <View
+                style={[
+                  styles.polishedStrip,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+              >
+                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.accent, flex: 1 }} numberOfLines={2}>
+                  Polished preview ready
+                </Text>
+                <TouchableOpacity
+                  onPress={handleUsePolished}
+                  style={[styles.usePolishedBtn, { backgroundColor: theme.accent }]}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>Use polished</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             <TextInput
               value={draftTitle}
@@ -1124,7 +1192,7 @@ export default function NotesScreen({ navigation }) {
 
             <TextInput
               ref={noteInputRef}
-              value={showOriginalText && rawText ? rawText : displayedContent}
+              value={showOriginalText ? (rawText || displayedContent) : (livePolishedContent || displayedContent)}
               onChangeText={(val) => {
                 if (showOriginalText) {
                   setRawText(val);
@@ -1226,6 +1294,41 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    borderRadius: 999,
+  },
+  stickyLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  polishSeg: {
+    flexDirection: 'row',
+    borderRadius: 999,
+    padding: 2,
+    borderWidth: 1,
+  },
+  polishSegBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  polishedStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  usePolishedBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
   },
   modeToggle: { flexDirection: 'row', marginBottom: 10 },

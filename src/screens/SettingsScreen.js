@@ -37,6 +37,7 @@ import {
 } from '../features/aiPack/aiPackManager';
 import { runAiDocumentScan } from '../features/aiPack/plannerPrompts';
 import { resolveAudienceMode } from '../features/audienceMode/audienceMode';
+import ScheduleScanSheet from '../features/scheduleImport/ScheduleScanSheet';
 import {
   REGIONAL_CALENDARS,
   getRegionalCalendarLabel,
@@ -147,6 +148,7 @@ export default function SettingsScreen({ navigation }) {
   const [aiBackend, setAiBackend] = useState('NONE');
   const [aiScanning, setAiScanning] = useState(false);
   const [aiConfirmPlan, setAiConfirmPlan] = useState(null);
+  const [scanSheetVisible, setScanSheetVisible] = useState(false);
 
   const refreshAiPackState = useCallback(async (modelId = selectedAiModel) => {
     try {
@@ -704,6 +706,66 @@ export default function SettingsScreen({ navigation }) {
             </NeuButton>
           </View>
 
+          <View style={{ marginTop: 10 }}>
+            <Text style={[styles.label, { color: theme.textMuted, marginBottom: 6 }]}>
+              Home Dock Style (Shape &amp; Color)
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+              {[
+                { id: 'circle', label: 'Circle' },
+                { id: 'squircle', label: 'Squircle' },
+                { id: 'rounded', label: 'Rounded' },
+                { id: 'pill', label: 'Pill' },
+              ].map((sh) => {
+                const sel = (settings.home_dock_shape || 'squircle') === sh.id;
+                return (
+                  <TouchableOpacity
+                    key={sh.id}
+                    onPress={() => saveSettingValue('home_dock_shape', sh.id)}
+                    style={[
+                      styles.miniChoice,
+                      {
+                        backgroundColor: sel ? theme.accent : theme.trackBg,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                      {sh.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {[
+                { id: 'accent', label: 'Accent' },
+                { id: 'pastel', label: 'Pastel' },
+                { id: 'glass', label: 'Glass' },
+                { id: 'vibrant', label: 'Mix' },
+              ].map((st) => {
+                const sel = (settings.home_dock_style || 'accent') === st.id;
+                return (
+                  <TouchableOpacity
+                    key={st.id}
+                    onPress={() => saveSettingValue('home_dock_style', st.id)}
+                    style={[
+                      styles.miniChoice,
+                      {
+                        backgroundColor: sel ? theme.accent : theme.trackBg,
+                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                      {st.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
           <NeuButton
             size="sm"
             theme={theme}
@@ -1200,12 +1262,12 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
         </NeuCard>
 
-        {/* 6. Offline AI Pack (Optional Phase 2 LiteRT-LM) */}
+        {/* 6. Schedule Import & Offline AI Pack (Optional Phase 2 LiteRT-LM) */}
         <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>
           <GroupHeader
             icon="hardware-chip-outline"
-            title="6. Offline AI Pack (Optional)"
-            subtitle="LiteRT-LM on-device scanner & T-7 planner · 0 MB until downloaded"
+            title="6. Schedule Import & Offline AI Pack"
+            subtitle="Camera / PDF timetable & exam scanner · 0 MB until AI Pack downloaded"
             theme={theme}
           />
 
@@ -1304,39 +1366,24 @@ export default function SettingsScreen({ navigation }) {
             )}
           </View>
 
-          {installedAiPack ? (
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <NeuButton
-                size="sm"
-                variant="coral"
-                theme={theme}
-                disabled={aiScanning}
-                onPress={handleScanPhotoWithAi}
-                style={{ flex: 1 }}
-              >
-                {aiScanning ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Ionicons name="camera-outline" size={14} color="#FFFFFF" />
-                )}
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
-                  Scan Photo
-                </Text>
-              </NeuButton>
-              <NeuButton
-                size="sm"
-                theme={theme}
-                disabled={aiScanning}
-                onPress={handleScanPdfWithAi}
-                style={{ flex: 1 }}
-              >
-                <Ionicons name="document-text-outline" size={14} color={theme.accent} />
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>
-                  Scan PDF
-                </Text>
-              </NeuButton>
-            </View>
-          ) : null}
+          <View style={{ marginTop: 10 }}>
+            <NeuButton
+              size="sm"
+              variant="coral"
+              theme={theme}
+              disabled={aiScanning}
+              onPress={() => setScanSheetVisible(true)}
+            >
+              {aiScanning ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="cloud-upload-outline" size={15} color="#FFFFFF" />
+              )}
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
+                Import Timetable / Roster / Exam (Camera · Gallery · PDF)
+              </Text>
+            </NeuButton>
+          </View>
         </NeuCard>
 
         {/* Brand Footer */}
@@ -1367,6 +1414,17 @@ export default function SettingsScreen({ navigation }) {
             setAiConfirmPlan(null);
             handleScanPhotoWithAi();
           }}
+          onSaved={() => refreshAiPackState()}
+        />
+      ) : null}
+
+      {scanSheetVisible ? (
+        <ScheduleScanSheet
+          visible={scanSheetVisible}
+          onClose={() => setScanSheetVisible(false)}
+          theme={theme}
+          settings={settings}
+          onOpenAiPackSettings={() => setScanSheetVisible(false)}
           onSaved={() => refreshAiPackState()}
         />
       ) : null}

@@ -13,11 +13,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppLogoIcon from '../components/AppLogoIcon';
 import FocusToolsModal from '../components/FocusToolsModal';
+import ModeBadge from '../components/ModeBadge';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
 import SmartStarterStrip, { SMART_TASK_STARTERS } from '../components/SmartStarterStrip';
 import TaskFormModal from '../components/TaskFormModal';
+import ScheduleScanSheet from '../features/scheduleImport/ScheduleScanSheet';
 import { useApp } from '../context/AppContext';
 import { getHolidaysForMonth } from '../data/holidays';
 import {
@@ -72,6 +74,8 @@ export default function TasksScreen({ navigation }) {
 
   const [focusToolsVisible, setFocusToolsVisible] = useState(false);
   const [focusToolsTab, setFocusToolsTab] = useState('pomodoro');
+  const [scanSheetVisible, setScanSheetVisible] = useState(false);
+  const [scanInitialType, setScanInitialType] = useState('timetable');
   const [examFormOpen, setExamFormOpen] = useState(false);
   const [examTitleDraft, setExamTitleDraft] = useState('');
   const [examDateDraft, setExamDateDraft] = useState(() => {
@@ -249,10 +253,39 @@ export default function TasksScreen({ navigation }) {
                 <Text style={[styles.brandText, { color: theme.accent }]}>AMG FOCUS FLOW</Text>
               </View>
               <Text style={[styles.pageTitle, { color: theme.text }]}>Tasks & Schedule</Text>
+              <ModeBadge
+                settings={settings}
+                theme={theme}
+                compact
+                showScheduleHint
+                style={{ marginTop: 3 }}
+              />
             </View>
           </View>
 
           <View style={styles.headerActions}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => {
+                setScanInitialType('timetable');
+                setScanSheetVisible(true);
+              }}
+              accessibilityLabel="Upload or Scan Schedule"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 8,
+                borderRadius: 999,
+                backgroundColor: theme.accent,
+              }}
+            >
+              <Ionicons name="cloud-upload-outline" size={14} color="#FFFFFF" />
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>
+                Upload
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.82}
               onPress={() => {
@@ -870,23 +903,47 @@ export default function TasksScreen({ navigation }) {
                   Auto 1-3-7 spaced revision alerts when topics are completed
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={() => setExamFormOpen((v) => !v)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: theme.accent,
-                }}
-              >
-                <Ionicons name={examFormOpen ? 'close' : 'add'} size={13} color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
-                  {examFormOpen ? 'Close' : 'Add Exam'}
-                </Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setScanInitialType('exam');
+                    setScanSheetVisible(true);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: theme.accentSoft,
+                    borderWidth: 1,
+                    borderColor: theme.accentBorder,
+                  }}
+                >
+                  <Ionicons name="camera-outline" size={12} color={theme.accent} />
+                  <Text style={{ color: theme.accent, fontSize: 10, fontWeight: '800' }}>
+                    Scan schedule
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setExamFormOpen((v) => !v)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: theme.accent,
+                  }}
+                >
+                  <Ionicons name={examFormOpen ? 'close' : 'add'} size={13} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                    {examFormOpen ? 'Close' : 'Add Exam'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             {examFormOpen ? (
@@ -945,7 +1002,7 @@ export default function TasksScreen({ navigation }) {
                 const readinessPct = topics.length > 0 ? Math.round((doneCount / topics.length) * 100) : 0;
                 const targetMs = new Date(`${exam.exam_date}T23:59:59`).getTime();
                 const daysLeft = Number.isFinite(targetMs)
-                  ? Math.max(0, Math.ceil((targetMs - Date.now()) / 86400000))
+                  ? Math.max(0, Math.ceil((targetMs - nowClock.getTime()) / 86400000))
                   : 0;
                 const isExpanded = expandedExamId === exam.id || exams.length === 1;
                 const draft = topicDrafts[exam.id] || '';
@@ -1125,6 +1182,17 @@ export default function TasksScreen({ navigation }) {
           initialTab={focusToolsTab}
           onClose={() => setFocusToolsVisible(false)}
           theme={theme}
+        />
+      ) : null}
+
+      {scanSheetVisible ? (
+        <ScheduleScanSheet
+          visible={scanSheetVisible}
+          initialType={scanInitialType}
+          onClose={() => setScanSheetVisible(false)}
+          theme={theme}
+          settings={settings}
+          onOpenAiPackSettings={() => navigation.navigate('Settings')}
         />
       ) : null}
     </SafeAreaView>

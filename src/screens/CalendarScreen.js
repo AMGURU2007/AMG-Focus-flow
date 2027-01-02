@@ -25,6 +25,7 @@ import {
   getMonthDaysMatrix,
 } from '../services/taskWindowEngine';
 import { hexToRgba } from '../theme/tokens';
+import ScheduleScanSheet from '../features/scheduleImport/ScheduleScanSheet';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -60,6 +61,7 @@ export default function CalendarScreen({ route, navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [reminderModalVisible, setReminderModalVisible] = useState(false);
   const [regionModalVisible, setRegionModalVisible] = useState(false);
+  const [scanSheetVisible, setScanSheetVisible] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
 
   const regionalMode = settings.regional_calendar_mode || 'auto';
@@ -69,17 +71,17 @@ export default function CalendarScreen({ route, navigation }) {
     regionalMode
   );
 
-  useEffect(() => {
-    const incoming = route?.params?.selectedDate;
-    if (incoming) {
-      setSelectedDate(incoming);
-      const [y, m] = incoming.split('-').map(Number);
-      if (y && m) {
-        setCalYear(y);
-        setCalMonth(m - 1);
-      }
+  const [prevIncomingDate, setPrevIncomingDate] = useState(route?.params?.selectedDate || null);
+  const incomingDate = route?.params?.selectedDate || null;
+  if (incomingDate && incomingDate !== prevIncomingDate) {
+    setPrevIncomingDate(incomingDate);
+    setSelectedDate(incomingDate);
+    const [y, m] = incomingDate.split('-').map(Number);
+    if (y && m) {
+      setCalYear(y);
+      setCalMonth(m - 1);
     }
-  }, [route?.params?.selectedDate]);
+  }
 
   const monthCells = useMemo(() => getMonthDaysMatrix(calYear, calMonth), [calYear, calMonth]);
 
@@ -198,31 +200,50 @@ export default function CalendarScreen({ route, navigation }) {
               <Text style={[styles.title, { color: theme.text }]}>Calendar</Text>
             </View>
           </View>
-          <NeuButton
-            size="sm"
-            variant="coral"
-            theme={theme}
-            onPress={() => {
-              if (tracks.length === 0) {
-                Alert.alert(
-                  'No Tracks Yet',
-                  'Create your first track in Editor before adding tasks.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Editor', onPress: () => navigation.navigate('Settings') },
-                  ]
-                );
-                return;
-              }
-              setEditingTask(null);
-              setModalVisible(true);
-            }}
-          >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12.5 }}>
-              Add Task for Date
-            </Text>
-          </NeuButton>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => setScanSheetVisible(true)}
+              accessibilityLabel="Upload or Scan Schedule"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.accentSoft,
+                borderWidth: 1,
+                borderColor: theme.accentBorder,
+              }}
+            >
+              <Ionicons name="cloud-upload-outline" size={17} color={theme.accent} />
+            </TouchableOpacity>
+            <NeuButton
+              size="sm"
+              variant="coral"
+              theme={theme}
+              onPress={() => {
+                if (tracks.length === 0) {
+                  Alert.alert(
+                    'No Tracks Yet',
+                    'Create your first track in Editor before adding tasks.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Open Editor', onPress: () => navigation.navigate('Settings') },
+                    ]
+                  );
+                  return;
+                }
+                setEditingTask(null);
+                setModalVisible(true);
+              }}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12.5 }}>
+                Add Task for Date
+              </Text>
+            </NeuButton>
+          </View>
         </View>
 
         <View
@@ -681,6 +702,16 @@ export default function CalendarScreen({ route, navigation }) {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {scanSheetVisible ? (
+        <ScheduleScanSheet
+          visible={scanSheetVisible}
+          onClose={() => setScanSheetVisible(false)}
+          theme={theme}
+          settings={settings}
+          onOpenAiPackSettings={() => navigation.navigate('Settings')}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

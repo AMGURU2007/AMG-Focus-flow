@@ -22,6 +22,7 @@ import {
   WIDGET_SIZE_SPECS,
   computeSafeCornerPadding,
 } from '../features/widgetStudio/widgetSizeSpecs';
+import { resolveWidgetOverrideGlyph } from '../features/widgetStudio/IconSymbolPicker';
 
 function formatTimerHMS(totalSec = 0) {
   const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -104,22 +105,25 @@ function mergeProColors(basePalette, proColors = {}, fallbackAccent = '#FF5A36')
 }
 
 function resolveTickerLine(cfg = {}, snapshot = {}) {
+  const wishGlyph = resolveWidgetOverrideGlyph(cfg?.iconOverrides?.showWishes);
+  const withPrefix = (line) => (wishGlyph && !line.startsWith(wishGlyph) ? `${wishGlyph} ${line}` : line);
+
   if (snapshot.showWishes !== false && cfg.showWishes !== false) {
     const wishText = snapshot?.dailyWish?.text || snapshot?.dailyWish?.shortText;
     if (wishText && (cfg.tickerMode === 'daily_wish' || snapshot?.dailyWish?.isOccasion)) {
-      return String(wishText).trim();
+      return withPrefix(String(wishText).trim());
     }
   }
   const mode = cfg.tickerMode || 'single';
   if (mode === 'daily_quote') {
     const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_WIDGET_QUOTES.length;
-    return DAILY_WIDGET_QUOTES[dayIdx];
+    return withPrefix(DAILY_WIDGET_QUOTES[dayIdx]);
   }
   if (snapshot.showWishes !== false && cfg.showWishes !== false && snapshot?.dailyWish?.text) {
-    return String(snapshot.dailyWish.text).trim();
+    return withPrefix(String(snapshot.dailyWish.text).trim());
   }
   const custom = String(cfg.tickerText || '').trim();
-  return custom || DAILY_WIDGET_QUOTES[0];
+  return withPrefix(custom || DAILY_WIDGET_QUOTES[0]);
 }
 
 /* ==================== Crisp One UI–Style Vector Icons ==================== */
@@ -146,7 +150,16 @@ function buildPlayPauseSvg(isRunning = false, color = '#FFFFFF', size = 12) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${c}"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.2-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></svg>`;
 }
 
-function VoiceMicButton({ size = 24, iconSize = 13, bgColor, iconColor = '#FFFFFF', borderColor = null, marginRight = 0 }) {
+function VoiceMicButton({
+  size = 24,
+  iconSize = 13,
+  bgColor,
+  iconColor = '#FFFFFF',
+  borderColor = null,
+  marginRight = 0,
+  override = null,
+}) {
+  const customGlyph = resolveWidgetOverrideGlyph(override);
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -163,7 +176,15 @@ function VoiceMicButton({ size = 24, iconSize = 13, bgColor, iconColor = '#FFFFF
         marginRight,
       }}
     >
-      <SvgWidget svg={buildMicIconSvg(iconColor, iconSize)} style={{ width: iconSize, height: iconSize }} />
+      {customGlyph ? (
+        <TextWidget
+          text={customGlyph}
+          maxLines={1}
+          style={{ fontSize: Math.max(10, iconSize - 1), fontWeight: 'bold', color: iconColor }}
+        />
+      ) : (
+        <SvgWidget svg={buildMicIconSvg(iconColor, iconSize)} style={{ width: iconSize, height: iconSize }} />
+      )}
     </FlexWidget>
   );
 }
@@ -329,8 +350,9 @@ function FooterUtilityBar({ palette, showAddBtn = true, showVoiceMic = true, com
   );
 }
 
-function ActionableFeedRow({ task, palette, isLast, compact = false, fontScale = 1 }) {
-  const badge = task.badge || '⚡';
+function ActionableFeedRow({ task, palette, isLast, compact = false, fontScale = 1, iconOverride = null }) {
+  const customBadge = resolveWidgetOverrideGlyph(iconOverride);
+  const badge = customBadge || task.badge || '⚡';
   const timeTag = task.dueTime ? `${task.dueTime} ` : '';
   const displayLine = `${badge} ${timeTag}${String(task.title || 'Task')}`;
   const btnSize = compact ? 18 : 20;
@@ -601,6 +623,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const widgetShape = snap.widgetShape || 'card_4x3';
   const surfaceStyle = snap.surfaceStyle || 'minimal_ivory';
   const cfg = snap.widgetConfig || {};
+  const iconOverrides = cfg.iconOverrides && typeof cfg.iconOverrides === 'object' ? cfg.iconOverrides : {};
 
   const showTimer = cfg.showTimer !== false;
   const showRing = cfg.showRing !== false;
@@ -659,7 +682,8 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const hms = formatTimerHMS(snap.elapsedSeconds);
   const hm = formatTimerHM(snap.elapsedSeconds);
   const compactMin = formatTimerCompactMin(snap.elapsedSeconds);
-  const timerStr = `${hms} · ${isRunning ? 'Active' : 'Ready'}`;
+  const timerGlyph = resolveWidgetOverrideGlyph(iconOverrides.showTimer);
+  const timerStr = `${timerGlyph ? `${timerGlyph} ` : ''}${hms} · ${isRunning ? 'Active' : 'Ready'}`;
   const loggedHours = snap.monthlyLoggedHours || '0.0';
   const targetHours = snap.monthlyTargetHours || 80;
   const ratio = Math.max(0, Math.min(1, Number(snap.monthlyRatio) || 0));
@@ -842,6 +866,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
               iconColor={palette.accent}
               borderColor={palette.border}
               marginRight={4}
+              override={iconOverrides.showVoiceMic}
             />
           ) : null}
 
@@ -1386,6 +1411,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             iconColor={palette.accent}
             borderColor={palette.border}
             marginRight={4}
+            override={iconOverrides.showVoiceMic}
           />
         ) : null}
 
@@ -1451,6 +1477,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             isLast={idx === classicTasks.length - 1}
             compact
             fontScale={fontScale}
+            iconOverride={iconOverrides.showTasks}
           />
         ))
       )}

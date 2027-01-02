@@ -15,7 +15,13 @@ export const PALETTE_ELEMENTS = [
   { key: 'showStickyNote', label: 'Sticky Note', icon: 'document-text-outline' },
 ];
 
-export default function ElementsPalette({ accent, theme, isElementOn, onToggle }) {
+export default function ElementsPalette({
+  accent,
+  theme,
+  isElementOn,
+  onToggle,
+  iconOverrides = {},
+}) {
   return (
     <ScrollView
       horizontal
@@ -25,6 +31,7 @@ export default function ElementsPalette({ accent, theme, isElementOn, onToggle }
     >
       {PALETTE_ELEMENTS.map((el) => {
         const active = isElementOn(el.key);
+        const ov = iconOverrides?.[el.key];
         return (
           <TouchableOpacity
             key={el.key}
@@ -37,7 +44,15 @@ export default function ElementsPalette({ accent, theme, isElementOn, onToggle }
               },
             ]}
           >
-            <Ionicons name={el.icon} size={13} color={active ? '#FFFFFF' : theme.accent} />
+            {ov?.type === 'emoji' && ov.value ? (
+              <Text style={{ fontSize: 12 }}>{ov.value}</Text>
+            ) : (
+              <Ionicons
+                name={ov?.type === 'ion' && ov.value ? ov.value : el.icon}
+                size={13}
+                color={active ? '#FFFFFF' : theme.accent}
+              />
+            )}
             <Text style={[styles.label, { color: active ? '#FFFFFF' : theme.text }]}>
               {el.label}
             </Text>

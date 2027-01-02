@@ -67,6 +67,10 @@ function DraggableGridNode({
   elKey,
   cell,
   metrics,
+  editable = false,
+  selected = false,
+  accent = '#FF5A36',
+  onSelect,
   onMoveEnd,
   onRemove,
   onBoundsChange,
@@ -84,8 +88,9 @@ function DraggableGridNode({
   const baseTop = Math.max(metrics.pad, Math.min(maxY, origin.y));
 
   const responder = useMemo(
-    () =>
-      PanResponder.create({
+    () => {
+      if (!editable) return null;
+      return PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dx) > 4 || Math.abs(gs.dy) > 4,
         onPanResponderGrant: () => {
@@ -114,6 +119,10 @@ function DraggableGridNode({
           setDelta({ dx: 0, dy: 0 });
           setOob(false);
           onBoundsChange?.(true);
+          if (Math.abs(gs.dx) < 5 && Math.abs(gs.dy) < 5) {
+            onSelect?.(elKey);
+            return;
+          }
           const rawX = baseLeft + gs.dx;
           const rawY = baseTop + gs.dy;
           const ev = evaluateDragPoint(rawX, rawY, metrics, itemSize.w, itemSize.h);
@@ -131,34 +140,71 @@ function DraggableGridNode({
           setOob(false);
           onBoundsChange?.(true);
         },
-      }),
-    [elKey, baseLeft, baseTop, metrics, itemSize.w, itemSize.h, onMoveEnd, onRemove, onBoundsChange]
+      });
+    },
+    [editable, elKey, baseLeft, baseTop, metrics, itemSize.w, itemSize.h, onSelect, onMoveEnd, onRemove, onBoundsChange]
   );
 
   return (
     <View
-      {...responder.panHandlers}
+      {...(editable && responder ? responder.panHandlers : {})}
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
         if (Math.abs(width - itemSize.w) > 2 || Math.abs(height - itemSize.h) > 2) {
           setItemSize({ w: width, h: height });
         }
       }}
-      style={{
-        position: 'absolute',
-        left: Math.round(baseLeft + delta.dx),
-        top: Math.round(baseTop + delta.dy),
-        zIndex: dragging ? 40 : 10,
-        opacity: oob ? 0.55 : dragging ? 0.9 : 1,
-        transform: [{ scale: dragging ? 1.05 : 1 }],
-      }}
+      style={[
+        {
+          position: 'absolute',
+          left: Math.round(baseLeft + (editable ? delta.dx : 0)),
+          top: Math.round(baseTop + (editable ? delta.dy : 0)),
+          zIndex: dragging ? 40 : selected ? 25 : 10,
+          opacity: oob ? 0.55 : dragging ? 0.9 : 1,
+          transform: [{ scale: dragging ? 1.05 : 1 }],
+        },
+        editable && selected
+          ? {
+              borderRadius: 12,
+              borderWidth: 1.5,
+              borderColor: accent,
+              padding: 1,
+            }
+          : null,
+      ]}
     >
       {children}
     </View>
   );
 }
 
+const ELEMENT_LABELS = {
+  showTimer: 'Clock',
+  showVoiceMic: 'Voice Mic',
+  showRing: 'Progress Ring',
+  showTasks: 'Tasks',
+  showSmiley: 'Companion',
+  showStickyNote: 'Sticky Note',
+  showWishes: 'Wishes',
+};
+
+function renderElIcon(iconOverrides, elKey, fallbackIon, size, color) {
+  const ov = iconOverrides?.[elKey];
+  if (ov?.type === 'emoji' && ov.value) {
+    return <Text style={{ fontSize: size }}>{ov.value}</Text>;
+  }
+  const ionName = ov?.type === 'ion' && ov.value ? ov.value : fallbackIon;
+  return <Ionicons name={ionName} size={size} color={color} />;
+}
+
 export default function CanvasBoard({
+  editable = false,
+  selectedElement = null,
+  onSelectElement,
+  iconOverrides = {},
+  onOpenElementIcon,
+  onOpenElementColor,
+  onRemoveSelected,
   sizeSpec,
   onSelectSize,
   theme,
@@ -280,33 +326,35 @@ export default function CanvasBoard({
           </ImageBackground>
         ) : null}
 
-        {/* Per-size grid guide lines */}
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          {Array.from({ length: Math.max(0, metrics.rows - 1) }).map((_, idx) => (
-            <View
-              key={`h-${idx}`}
-              style={[
-                styles.gridLineH,
-                {
-                  top: Math.round(metrics.pad + (idx + 1) * metrics.cellH),
-                  borderColor: monitorOn ? (dragInBounds ? '#38BDF8' : '#EF4444') : palette.border,
-                },
-              ]}
-            />
-          ))}
-          {Array.from({ length: Math.max(0, metrics.cols - 1) }).map((_, idx) => (
-            <View
-              key={`v-${idx}`}
-              style={[
-                styles.gridLineV,
-                {
-                  left: Math.round(metrics.pad + (idx + 1) * metrics.cellW),
-                  borderColor: monitorOn ? (dragInBounds ? '#38BDF8' : '#EF4444') : palette.border,
-                },
-              ]}
-            />
-          ))}
-        </View>
+        {/* Per-size grid guide lines — shown ONLY in Customize (editable) mode */}
+        {editable ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {Array.from({ length: Math.max(0, metrics.rows - 1) }).map((_, idx) => (
+              <View
+                key={`h-${idx}`}
+                style={[
+                  styles.gridLineH,
+                  {
+                    top: Math.round(metrics.pad + (idx + 1) * metrics.cellH),
+                    borderColor: monitorOn ? (dragInBounds ? '#38BDF8' : '#EF4444') : palette.border,
+                  },
+                ]}
+              />
+            ))}
+            {Array.from({ length: Math.max(0, metrics.cols - 1) }).map((_, idx) => (
+              <View
+                key={`v-${idx}`}
+                style={[
+                  styles.gridLineV,
+                  {
+                    left: Math.round(metrics.pad + (idx + 1) * metrics.cellW),
+                    borderColor: monitorOn ? (dragInBounds ? '#38BDF8' : '#EF4444') : palette.border,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        ) : null}
 
         {sizeSpec.id === '2x1' ? (
           <View
@@ -328,7 +376,9 @@ export default function CanvasBoard({
               </Text>
             </View>
             {isElementOn('showVoiceMic') ? (
-              <View
+              <TouchableOpacity
+                disabled={!editable}
+                onPress={() => onSelectElement?.('showVoiceMic')}
                 style={[
                   styles.pillCircle,
                   {
@@ -336,12 +386,12 @@ export default function CanvasBoard({
                     height: sizeSpec.actionBtnDp,
                     borderRadius: Math.round(sizeSpec.actionBtnDp / 2),
                     backgroundColor: palette.cardBg,
-                    borderColor: palette.border,
+                    borderColor: editable && selectedElement === 'showVoiceMic' ? accent : palette.border,
                   },
                 ]}
               >
-                <Ionicons name="mic-outline" size={sizeSpec.iconDp - 2} color={accent} />
-              </View>
+                {renderElIcon(iconOverrides, 'showVoiceMic', 'mic-outline', sizeSpec.iconDp - 2, accent)}
+              </TouchableOpacity>
             ) : null}
             <View
               style={[
@@ -379,12 +429,16 @@ export default function CanvasBoard({
                 elKey="showTimer"
                 cell={cells.showTimer}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showTimer'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
               >
                 <View style={[styles.chip, { backgroundColor: palette.cardBg, borderColor: palette.border }]}>
-                  <Ionicons name="time-outline" size={12} color={accent} />
+                  {renderElIcon(iconOverrides, 'showTimer', 'time-outline', 12, accent)}
                   <Text style={{ fontSize: 10, fontWeight: '800', color: palette.textMain }}>
                     {activeTimer ? '01:12' : 'Ready'}
                   </Text>
@@ -397,12 +451,16 @@ export default function CanvasBoard({
                 elKey="showVoiceMic"
                 cell={cells.showVoiceMic}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showVoiceMic'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
               >
                 <View style={[styles.chip, { backgroundColor: accent, borderColor: accent }]}>
-                  <Ionicons name="mic" size={12} color="#FFFFFF" />
+                  {renderElIcon(iconOverrides, 'showVoiceMic', 'mic', 12, '#FFFFFF')}
                   <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFFFFF' }}>Mic</Text>
                 </View>
               </DraggableGridNode>
@@ -413,6 +471,10 @@ export default function CanvasBoard({
                 elKey="showRing"
                 cell={cells.showRing}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showRing'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
@@ -428,12 +490,20 @@ export default function CanvasBoard({
                 elKey="showTasks"
                 cell={cells.showTasks}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showTasks'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
               >
-                <View style={[styles.chip, { backgroundColor: palette.cardBg, borderColor: palette.border, maxWidth: 150 }]}>
-                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#EF4444' }}>✕</Text>
+                <View style={[styles.chip, { backgroundColor: palette.cardBg, borderColor: palette.border, maxWidth: 156 }]}>
+                  {iconOverrides?.showTasks ? (
+                    renderElIcon(iconOverrides, 'showTasks', 'checkbox-outline', 11, accent)
+                  ) : (
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: '#EF4444' }}>✕</Text>
+                  )}
                   <Text numberOfLines={1} style={{ fontSize: 9.5, fontWeight: '700', color: palette.textMain, flexShrink: 1 }}>
                     {activeTaskLabel}
                   </Text>
@@ -447,13 +517,21 @@ export default function CanvasBoard({
                 elKey="showSmiley"
                 cell={cells.showSmiley}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showSmiley'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
               >
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={onCycleMood}
+                  disabled={!editable}
+                  onPress={() => {
+                    onSelectElement?.('showSmiley');
+                    onCycleMood?.();
+                  }}
                   style={[styles.chip, { backgroundColor: palette.cardBg, borderColor: palette.border, padding: 3 }]}
                 >
                   <CompanionMascot companionId={companionId} mood={previewMood} accent={accent} size={32} />
@@ -466,6 +544,10 @@ export default function CanvasBoard({
                 elKey="showStickyNote"
                 cell={cells.showStickyNote}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showStickyNote'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
@@ -476,7 +558,7 @@ export default function CanvasBoard({
                     { backgroundColor: stickyStyle.color || '#FEF3C7', borderColor: '#D9770666' },
                   ]}
                 >
-                  <Ionicons name="document-text-outline" size={11} color="#92400E" />
+                  {renderElIcon(iconOverrides, 'showStickyNote', 'document-text-outline', 11, '#92400E')}
                   <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: '800', color: '#422006' }}>
                     Sticky Note
                   </Text>
@@ -489,6 +571,10 @@ export default function CanvasBoard({
                 elKey="showWishes"
                 cell={cells.showWishes}
                 metrics={metrics}
+                editable={editable}
+                selected={selectedElement === 'showWishes'}
+                accent={accent}
+                onSelect={onSelectElement}
                 onMoveEnd={onMoveElement}
                 onRemove={onRemoveElement}
                 onBoundsChange={setDragInBounds}
@@ -503,10 +589,15 @@ export default function CanvasBoard({
                     borderRadius: sizeSpec.wishBanner?.borderRadius || 10,
                     paddingHorizontal: 9,
                     paddingVertical: 4,
-                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
                   }}
                 >
-                  <Text numberOfLines={2} style={{ fontSize: 9, fontWeight: '800', color: palette.tickerText }}>
+                  {iconOverrides?.showWishes
+                    ? renderElIcon(iconOverrides, 'showWishes', 'sparkles-outline', 11, palette.tickerText)
+                    : null}
+                  <Text numberOfLines={2} style={{ fontSize: 9, fontWeight: '800', color: palette.tickerText, flexShrink: 1 }}>
                     {wishLine}
                   </Text>
                 </View>
@@ -515,6 +606,35 @@ export default function CanvasBoard({
           </>
         )}
       </View>
+
+      {editable && selectedElement ? (
+        <View style={styles.selectedBar}>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: theme.isDark ? '#E2E8F0' : '#0F172A', marginRight: 2 }}>
+            {ELEMENT_LABELS[selectedElement] || 'Element'}:
+          </Text>
+          <TouchableOpacity
+            onPress={() => onOpenElementIcon?.(selectedElement)}
+            style={[styles.selChip, { backgroundColor: accent, borderColor: accent }]}
+          >
+            <Ionicons name="sparkles-outline" size={11} color="#FFFFFF" />
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF' }}>Icon</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => onOpenElementColor?.(selectedElement)}
+            style={[styles.selChip, { backgroundColor: theme.surfaceElevated, borderColor: theme.accentBorder }]}
+          >
+            <Ionicons name="color-palette-outline" size={11} color={accent} />
+            <Text style={{ fontSize: 10, fontWeight: '800', color: theme.text }}>Color</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => onRemoveSelected?.(selectedElement)}
+            style={[styles.selChip, { backgroundColor: theme.surfaceElevated, borderColor: '#EF444466' }]}
+          >
+            <Ionicons name="close-circle-outline" size={11} color="#EF4444" />
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#EF4444' }}>Remove</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <Text
         style={{
@@ -525,7 +645,9 @@ export default function CanvasBoard({
           textAlign: 'center',
         }}
       >
-        Grid {metrics.cols}×{metrics.rows} · Drag to snap inside bounds · Drop outside to remove
+        {editable
+          ? `Grid ${metrics.cols}×${metrics.rows} · Tap element for Icon/Color · Drag off to remove`
+          : 'Pre-arranged layout · Tap Customize to drag, pick icons & edit style'}
       </Text>
     </View>
   );
@@ -539,4 +661,21 @@ const styles = StyleSheet.create({
   gridLineV: { position: 'absolute', top: 0, bottom: 0, borderLeftWidth: 0.7, borderStyle: 'dashed', opacity: 0.45 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 5 },
   pillCircle: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  selectedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+    flexWrap: 'wrap',
+  },
+  selChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
 });

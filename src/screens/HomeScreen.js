@@ -22,6 +22,7 @@ import ColorWheelPicker from '../components/ColorWheelPicker';
 import CompanionMascot from '../components/CompanionMascot';
 import FocusToolsModal from '../components/FocusToolsModal';
 import HomeQuickIconDock from '../components/HomeQuickIconDock';
+import ModeBadge from '../components/ModeBadge';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
@@ -52,6 +53,7 @@ import {
 } from '../services/taskWindowEngine';
 import { computeThirtyDayHabitHeatmap } from '../services/widgetBlocksService';
 import ModeSwitcher from '../features/audienceMode/ModeSwitcher';
+import ScheduleScanSheet from '../features/scheduleImport/ScheduleScanSheet';
 import {
   getAudienceModeLabels,
   resolveAudienceMode,
@@ -148,6 +150,7 @@ export default function HomeScreen({ navigation }) {
   const [prefilledTaskTitle, setPrefilledTaskTitle] = useState('');
   const [reminderModalVisible, setReminderModalVisible] = useState(false);
   const [scheduleModeVisible, setScheduleModeVisible] = useState(false);
+  const [scanSheetVisible, setScanSheetVisible] = useState(false);
   const [appTimersVisible, setAppTimersVisible] = useState(false);
   const [calendarPopupVisible, setCalendarPopupVisible] = useState(false);
   const [focusToolsVisible, setFocusToolsVisible] = useState(false);
@@ -576,10 +579,29 @@ export default function HomeScreen({ navigation }) {
                     AMG Focus Flow
                   </Text>
                   <Text style={[styles.liveDate, { color: theme.accent, marginTop: 0 }]} numberOfLines={1}>
-                    {formatHeaderDate(nowClock)} · {activeCockpitMeta.short}
+                    {formatHeaderDate(nowClock)}
                   </Text>
                 </View>
                 <View style={styles.topIconRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => setScanSheetVisible(true)}
+                    accessibilityLabel="Scan or Upload Timetable, Roster, or Exam Schedule"
+                    style={[
+                      styles.miniCustomizeBtn,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accentBorder,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="camera-outline"
+                      size={15}
+                      color={theme.accent}
+                    />
+                  </TouchableOpacity>
+
                   <TouchableOpacity
                     activeOpacity={0.82}
                     onPress={openLiveThemeBar}
@@ -682,6 +704,12 @@ export default function HomeScreen({ navigation }) {
                 </TouchableOpacity>
 
                 <View style={styles.metaPillRow}>
+                  <ModeBadge
+                    settings={settings}
+                    theme={theme}
+                    onPress={openLiveThemeBar}
+                  />
+
                   <View
                     style={[
                       styles.streakPill,
@@ -915,6 +943,12 @@ export default function HomeScreen({ navigation }) {
               theme={theme}
               onSaveSetting={saveSettingValue}
               items={[
+                {
+                  id: 'scan',
+                  shortLabel: 'Scan',
+                  icon: 'camera-outline',
+                  onPress: () => setScanSheetVisible(true),
+                },
                 {
                   id: 'task',
                   shortLabel: 'Task',
@@ -2075,6 +2109,16 @@ export default function HomeScreen({ navigation }) {
           currentMode={settings.schedule_mode || 'NORMAL'}
           onApply={applyScheduleMode}
           theme={theme}
+        />
+      ) : null}
+
+      {scanSheetVisible ? (
+        <ScheduleScanSheet
+          visible={scanSheetVisible}
+          onClose={() => setScanSheetVisible(false)}
+          theme={theme}
+          settings={settings}
+          onOpenAiPackSettings={() => navigation.navigate('Settings')}
         />
       ) : null}
 

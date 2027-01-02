@@ -236,6 +236,24 @@ export default function StickyNotesScreen({ navigation }) {
               Pin multiple independent notes onto your home screen
             </Text>
           </View>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Notes')}
+            accessibilityLabel="Open Voice Notes"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 10,
+              paddingVertical: 7,
+              borderRadius: 999,
+              backgroundColor: theme.accentSoft,
+              borderWidth: 1,
+              borderColor: theme.accentBorder,
+            }}
+          >
+            <Ionicons name="mic-outline" size={14} color={theme.accent} />
+            <Text style={{ fontSize: 11, fontWeight: '800', color: theme.accent }}>Voice</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Prominent Always-Visible + Add Sticky Note & Pin Sticky Note Action Bar */}
