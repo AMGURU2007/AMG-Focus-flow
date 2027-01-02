@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Modal,
   ScrollView,
@@ -9,6 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,6 +23,20 @@ import NeuRecessed from '../components/NeuRecessed';
 import NeuToggle from '../components/NeuToggle';
 import { useApp } from '../context/AppContext';
 import { COUNTRIES, STATES_BY_COUNTRY } from '../data/holidays';
+import AiPlanConfirmSheet from '../features/aiPack/AiPlanConfirmSheet';
+import {
+  AI_PACK_MODEL_LIST,
+  deleteAiPack,
+  downloadAiPack,
+  formatBytes,
+  getAiPackRuntimeStatus,
+  getDeviceAiCapabilities,
+  getInstalledAiPack,
+  getResumeState,
+  pauseActiveDownload,
+} from '../features/aiPack/aiPackManager';
+import { runAiDocumentScan } from '../features/aiPack/plannerPrompts';
+import { resolveAudienceMode } from '../features/audienceMode/audienceMode';
 import {
   REGIONAL_CALENDARS,
   getRegionalCalendarLabel,
@@ -118,6 +135,139 @@ export default function SettingsScreen({ navigation }) {
   const [trType, setTrType] = useState('GOAL');
   const [trTargetHours, setTrTargetHours] = useState('10');
   const [trPeriod, setTrPeriod] = useState('WEEKLY');
+
+  // Optional Phase 2 Offline AI Pack state (0 overhead when uninstalled)
+  const [selectedAiModel, setSelectedAiModel] = useState('gemma4_e2b');
+  const [aiCaps, setAiCaps] = useState({ totalRamGb: 0, freeDiskBytes: 0, canUseE4B: false, lowRamWarning: false, nativeReady: false });
+  const [installedAiPack, setInstalledAiPack] = useState(null);
+  const [aiResumeAvailable, setAiResumeAvailable] = useState(false);
+  const [aiDownloading, setAiDownloading] = useState(false);
+  const [aiProgress, setAiProgress] = useState(0);
+  const [aiStatusMsg, setAiStatusMsg] = useState('');
+  const [aiBackend, setAiBackend] = useState('NONE');
+  const [aiScanning, setAiScanning] = useState(false);
+  const [aiConfirmPlan, setAiConfirmPlan] = useState(null);
+
+  const refreshAiPackState = useCallback(async (modelId = selectedAiModel) => {
+    try {
+      const [caps, pack, resume] = await Promise.all([
+        getDeviceAiCapabilities(),
+        getInstalledAiPack(),
+        getResumeState(modelId),
+      ]);
+      const rt = getAiPackRuntimeStatus();
+      setAiCaps(caps);
+      setInstalledAiPack(pack);
+      setAiResumeAvailable(Boolean(resume?.resumeData));
+      setAiBackend(rt?.backend || 'NONE');
+    } catch {
+      // non-fatal; core app remains unaffected
+    }
+  }, [selectedAiModel]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      refreshAiPackState();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [refreshAiPackState]);
+
+  const handleInstallOrResumeAiPack = async () => {
+    setAiDownloading(true);
+    setAiStatusMsg('');
+    try {
+      const res = await downloadAiPack(selectedAiModel, {
+        onProgress: ({ bytesWritten, totalBytes, ratio }) => {
+          setAiProgress(ratio);
+          setAiStatusMsg(`${formatBytes(bytesWritten)} / ${formatBytes(totalBytes)} (${Math.round(ratio * 100)}%)`);
+        },
+      });
+      if (res?.ok) {
+        setAiStatusMsg(`Installed ${res.modelId} (${formatBytes(res.sizeBytes)})`);
+        await refreshAiPackState(selectedAiModel);
+      }
+    } catch (err) {
+      setAiStatusMsg(err?.message || 'Download paused.');
+      await refreshAiPackState(selectedAiModel);
+    } finally {
+      setAiDownloading(false);
+    }
+  };
+
+  const handlePauseAiDownload = async () => {
+    await pauseActiveDownload();
+    setAiDownloading(false);
+    setAiStatusMsg('Download paused — tap Resume anytime.');
+    await refreshAiPackState(selectedAiModel);
+  };
+
+  const handleDeleteAiPack = () => {
+    Alert.alert('Remove Offline AI Pack?', 'Deletes the downloaded .litertlm model file to free storage.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteAiPack();
+          setAiProgress(0);
+          setAiStatusMsg('AI Pack removed.');
+          await refreshAiPackState(selectedAiModel);
+        },
+      },
+    ]);
+  };
+
+  const handleScanPhotoWithAi = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Photo Permission', 'Allow gallery access to scan a timetable or exam sheet.');
+        return;
+      }
+      const pick = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+      });
+      if (pick.canceled || !pick.assets?.[0]?.uri) return;
+      const asset = pick.assets[0];
+      setAiScanning(true);
+      const parsed = await runAiDocumentScan({
+        imageUri: asset.uri,
+        imageWidth: asset.width,
+        imageHeight: asset.height,
+        audienceMode: resolveAudienceMode(settings),
+      });
+      setAiBackend(parsed.backend || 'NONE');
+      setAiConfirmPlan(parsed);
+    } catch (err) {
+      Alert.alert('Scan Error', err?.message || 'Could not scan photo.');
+    } finally {
+      setAiScanning(false);
+    }
+  };
+
+  const handleScanPdfWithAi = async () => {
+    try {
+      const pick = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+      });
+      if (pick.canceled || !pick.assets?.[0]?.uri) return;
+      const asset = pick.assets[0];
+      setAiScanning(true);
+      const parsed = await runAiDocumentScan({
+        pdfUri: asset.uri,
+        pdfName: asset.name || 'document.pdf',
+        audienceMode: resolveAudienceMode(settings),
+      });
+      setAiBackend(parsed.backend || 'NONE');
+      setAiConfirmPlan(parsed);
+    } catch (err) {
+      Alert.alert('PDF Scan Error', err?.message || 'Could not scan PDF.');
+    } finally {
+      setAiScanning(false);
+    }
+  };
 
   const settingsSyncKey = [
     settings.user_name || '',
@@ -1050,6 +1200,145 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
         </NeuCard>
 
+        {/* 6. Offline AI Pack (Optional Phase 2 LiteRT-LM) */}
+        <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>
+          <GroupHeader
+            icon="hardware-chip-outline"
+            title="6. Offline AI Pack (Optional)"
+            subtitle="LiteRT-LM on-device scanner & T-7 planner · 0 MB until downloaded"
+            theme={theme}
+          />
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: installedAiPack ? 'rgba(16,185,129,0.16)' : theme.trackBg }}>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: installedAiPack ? '#10B981' : theme.textMuted }}>
+                {installedAiPack ? `Installed · ${formatBytes(installedAiPack.sizeBytes)}` : 'Not Installed'}
+              </Text>
+            </View>
+            <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.accentSoft }}>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent }}>
+                Backend: {aiBackend === 'GPU' ? 'GPU' : aiBackend === 'CPU' ? 'CPU' : aiCaps.nativeReady ? 'Auto GPU→CPU' : 'JS Ready'}
+              </Text>
+            </View>
+            {aiCaps.totalRamGb > 0 ? (
+              <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.trackBg }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: theme.textMuted }}>
+                  RAM: {aiCaps.totalRamGb} GB
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {aiCaps.lowRamWarning ? (
+            <View style={{ backgroundColor: 'rgba(245,158,11,0.14)', borderRadius: 10, padding: 8, marginBottom: 10 }}>
+              <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#B45309' }}>
+                Device RAM is {aiCaps.totalRamGb} GB — stick with Gemma 4 E2B for stability. Core app runs fast without any AI pack.
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+            {AI_PACK_MODEL_LIST.map((m) => {
+              const sel = selectedAiModel === m.id;
+              const locked = m.id === 'gemma4_e4b' && !aiCaps.canUseE4B;
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  onPress={() => {
+                    if (locked) {
+                      Alert.alert('6 GB+ RAM Required', `Gemma 4 E4B needs >= 6 GB RAM (detected ${aiCaps.totalRamGb || 'unknown'} GB).`);
+                      return;
+                    }
+                    setSelectedAiModel(m.id);
+                    refreshAiPackState(m.id);
+                  }}
+                  style={[
+                    styles.miniChoice,
+                    {
+                      flex: 1,
+                      opacity: locked ? 0.5 : 1,
+                      backgroundColor: sel ? theme.accent : theme.trackBg,
+                      borderColor: sel ? theme.accent : theme.accentBorderRecessed,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }}>
+                    {m.short}
+                  </Text>
+                  <Text style={{ fontSize: 9.5, color: sel ? 'rgba(255,255,255,0.85)' : theme.textMuted }}>
+                    {m.sizeLabel}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {aiDownloading || aiProgress > 0 ? (
+            <View style={{ marginBottom: 10 }}>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.trackBg, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round(aiProgress * 100)}%`, height: 8, backgroundColor: theme.accent }} />
+              </View>
+            </View>
+          ) : null}
+
+          {aiStatusMsg ? (
+            <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.textMuted, marginBottom: 8 }}>
+              {aiStatusMsg}
+            </Text>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {aiDownloading ? (
+              <NeuButton label="Pause Download" size="sm" theme={theme} onPress={handlePauseAiDownload} style={{ flex: 1 }} />
+            ) : !installedAiPack ? (
+              <NeuButton
+                label={aiResumeAvailable ? 'Resume AI Pack' : `Install ${selectedAiModel === 'gemma4_e4b' ? 'E4B' : 'E2B'}`}
+                variant="coral"
+                size="sm"
+                theme={theme}
+                onPress={handleInstallOrResumeAiPack}
+                style={{ flex: 1 }}
+              />
+            ) : (
+              <NeuButton label="Remove Pack" size="sm" theme={theme} onPress={handleDeleteAiPack} style={{ flex: 1 }} />
+            )}
+          </View>
+
+          {installedAiPack ? (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <NeuButton
+                size="sm"
+                variant="coral"
+                theme={theme}
+                disabled={aiScanning}
+                onPress={handleScanPhotoWithAi}
+                style={{ flex: 1 }}
+              >
+                {aiScanning ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="camera-outline" size={14} color="#FFFFFF" />
+                )}
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
+                  Scan Photo
+                </Text>
+              </NeuButton>
+              <NeuButton
+                size="sm"
+                theme={theme}
+                disabled={aiScanning}
+                onPress={handleScanPdfWithAi}
+                style={{ flex: 1 }}
+              >
+                <Ionicons name="document-text-outline" size={14} color={theme.accent} />
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: theme.text }}>
+                  Scan PDF
+                </Text>
+              </NeuButton>
+            </View>
+          ) : null}
+        </NeuCard>
+
         {/* Brand Footer */}
         <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>
           <View style={{ alignItems: 'center', gap: 5 }}>
@@ -1066,6 +1355,21 @@ export default function SettingsScreen({ navigation }) {
           </View>
         </NeuCard>
       </ScrollView>
+
+      {aiConfirmPlan ? (
+        <AiPlanConfirmSheet
+          visible={Boolean(aiConfirmPlan)}
+          initialPlan={aiConfirmPlan}
+          settings={settings}
+          theme={theme}
+          onClose={() => setAiConfirmPlan(null)}
+          onRetake={() => {
+            setAiConfirmPlan(null);
+            handleScanPhotoWithAi();
+          }}
+          onSaved={() => refreshAiPackState()}
+        />
+      ) : null}
 
       {/* Conditionally Mounted Modals (0 Idle RAM) */}
       {trackModalVisible ? (
