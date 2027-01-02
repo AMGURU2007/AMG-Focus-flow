@@ -1,19 +1,17 @@
 /**
  * Expo CNG Config Plugin for Pure-Java LiteRT-LM (`litertlm-android`).
- * - React Native autolinking automatically links `modules/litert-lm` (`LiteRtLmPackage`)
- *   via `modules/litert-lm/package.json` — no duplicate settings.gradle or MainApplication edits needed.
- * - Adds pinned `litertlm-android:0.21.0` in `app/build.gradle` excluding transitive Kotlin 2.4.0 libs.
+ * - React Native autolinking links `modules/litert-lm` (`LiteRtLmPackage`) via `package.json`.
+ * - `litertlm-android:0.21.0` is declared `runtimeOnly` inside `modules/litert-lm/android/build.gradle`
+ *   so its Kotlin 2.4.0 metadata jars are packaged in the APK runtime but never enter `:app:compileReleaseKotlin`.
  * - Forces `org.jetbrains.kotlin:kotlin-stdlib*` & `kotlin-reflect` to `rootProject.ext.kotlinVersion` (2.2.0)
- *   across all subprojects so 2.4.0 metadata cannot leak into other Expo modules.
+ *   across all subprojects.
  * - Adds optional OpenCL / Mali / Vulkan `<uses-native-library>` manifest entries.
  */
 const {
   withAndroidManifest,
-  withAppBuildGradle,
   withProjectBuildGradle,
 } = require('@expo/config-plugins');
 
-const LITERTLM_VERSION = '0.21.0';
 const NATIVE_LIBS = ['libOpenCL.so', 'libGLES_mali.so', 'libvulkan.so'];
 
 function addNativeLibraries(androidManifest) {
@@ -39,24 +37,6 @@ function addNativeLibraries(androidManifest) {
     }
   }
   return androidManifest;
-}
-
-function addAppGradleDependency(buildGradle) {
-  if (buildGradle.includes('com.google.ai.edge.litertlm:litertlm-android')) {
-    return buildGradle;
-  }
-  const litertDep =
-    `    implementation("com.google.ai.edge.litertlm:litertlm-android:${LITERTLM_VERSION}") {\n` +
-    `        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'\n` +
-    `        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'\n` +
-    `        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'\n` +
-    `        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-reflect'\n` +
-    `    }`;
-
-  if (/dependencies\s*\{/.test(buildGradle)) {
-    return buildGradle.replace(/dependencies\s*\{/, (match) => `${match}\n${litertDep}`);
-  }
-  return `${buildGradle}\ndependencies {\n${litertDep}\n}\n`;
 }
 
 function addKotlinResolutionStrategy(projectGradle) {
@@ -85,13 +65,6 @@ allprojects {
 module.exports = function withLiteRtLm(config) {
   let next = withAndroidManifest(config, (cfg) => {
     cfg.modResults = addNativeLibraries(cfg.modResults);
-    return cfg;
-  });
-
-  next = withAppBuildGradle(next, (cfg) => {
-    if (cfg.modResults?.contents) {
-      cfg.modResults.contents = addAppGradleDependency(cfg.modResults.contents);
-    }
     return cfg;
   });
 

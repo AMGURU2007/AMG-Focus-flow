@@ -40,7 +40,7 @@ configurations.all {
 
 dependencies {
   implementation 'com.facebook.react:react-android'
-  implementation('com.google.ai.edge.litertlm:litertlm-android:0.21.0') {
+  runtimeOnly('com.google.ai.edge.litertlm:litertlm-android:0.21.0') {
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
