@@ -51,6 +51,11 @@ import {
   getDynamicGreeting,
 } from '../services/taskWindowEngine';
 import { computeThirtyDayHabitHeatmap } from '../services/widgetBlocksService';
+import ModeSwitcher from '../features/audienceMode/ModeSwitcher';
+import {
+  getAudienceModeLabels,
+  resolveAudienceMode,
+} from '../features/audienceMode/audienceMode';
 import {
   BASE_SURFACE_MODES,
   CARD_STYLES,
@@ -60,6 +65,7 @@ import {
   hexToRgba,
   normalizeColorThemeKey,
 } from '../theme/tokens';
+import { getDailyWish } from '../utils/wishesEngine';
 
 /**
  * Isolated 1-second timer readout component: ONLY this tiny `<Text>` node re-renders
@@ -169,12 +175,17 @@ export default function HomeScreen({ navigation }) {
   };
 
   useEffect(() => {
-    refreshLiveScreenTime();
+    const id = setTimeout(() => {
+      refreshLiveScreenTime();
+    }, 0);
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') refreshLiveScreenTime();
     });
-    return () => sub?.remove?.();
-  }, [nativeUsageAvailable]);
+    return () => {
+      clearTimeout(id);
+      sub?.remove?.();
+    };
+  }, [nativeUsageAvailable]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Compact 7-day interactive calendar strip anchored around today
   const weekDaysStrip = useMemo(() => {
@@ -214,7 +225,9 @@ export default function HomeScreen({ navigation }) {
   const [showInlineWheel, setShowInlineWheel] = useState(false);
   const appearanceBackupRef = useRef(null);
   const colorThemeRef = useRef(settings.color_theme || 'coral');
-  colorThemeRef.current = settings.color_theme || 'coral';
+  useEffect(() => {
+    colorThemeRef.current = settings.color_theme || 'coral';
+  }, [settings.color_theme]);
 
   const openLiveThemeBar = () => {
     if (liveThemeOpen) return;
@@ -268,11 +281,20 @@ export default function HomeScreen({ navigation }) {
         onMoveShouldSetPanResponder: (_, g) =>
           !showInlineWheel && Math.abs(g.dx) > 34 && Math.abs(g.dx) > Math.abs(g.dy) * 1.35,
         onPanResponderRelease: (_, g) => {
-          if (g.dx <= -38) cycleLiveAccentByDelta(1);
-          else if (g.dx >= 38) cycleLiveAccentByDelta(-1);
+          const curKey = normalizeColorThemeKey(settings.color_theme || 'coral');
+          const curIdx = Math.max(0, COLOR_THEMES.findIndex((t) => t.key === curKey));
+          if (g.dx <= -38) {
+            const nextTheme = COLOR_THEMES[(curIdx + 1) % COLOR_THEMES.length];
+            Haptics.selectionAsync().catch(() => {});
+            applyAppearanceSettings({ color_theme: nextTheme.key });
+          } else if (g.dx >= 38) {
+            const nextTheme = COLOR_THEMES[(curIdx - 1 + COLOR_THEMES.length) % COLOR_THEMES.length];
+            Haptics.selectionAsync().catch(() => {});
+            applyAppearanceSettings({ color_theme: nextTheme.key });
+          }
         },
       }),
-    [showInlineWheel]
+    [showInlineWheel, settings.color_theme, applyAppearanceSettings]
   );
 
   const scrollViewRef = useRef(null);
@@ -302,8 +324,32 @@ export default function HomeScreen({ navigation }) {
 
   const goalTracks = useMemo(() => tracks.filter((t) => t.goal_type === 'GOAL'), [tracks]);
   const primaryExam = exams[0] || null;
+  const dailyWish = useMemo(
+    () =>
+      getDailyWish(nowClock, {
+        country: settings.user_country || 'India',
+        state: settings.user_state || 'Tamil Nadu',
+        birthdayMMDD: settings.user_birthday_mmdd || '',
+        anniversaryMMDD: settings.user_anniversary_mmdd || '',
+        userName: settings.user_name || '',
+      }),
+    [
+      nowClock,
+      settings.user_country,
+      settings.user_state,
+      settings.user_birthday_mmdd,
+      settings.user_anniversary_mmdd,
+      settings.user_name,
+    ]
+  );
+  const resolvedAudience = useMemo(() => resolveAudienceMode(settings), [settings]);
+  const audienceLabels = useMemo(
+    () => getAudienceModeLabels(settings),
+    [settings]
+  );
+
   const isZen = cockpitMode === 'zen' && !zenShowAll;
-  const isStudentMode = cockpitMode === 'student';
+  const isStudentMode = resolvedAudience === 'student';
   const activeCockpitMeta = COCKPIT_MODES.find((c) => c.key === cockpitMode) || COCKPIT_MODES[0];
 
   const todayMits = useMemo(
@@ -669,7 +715,21 @@ export default function HomeScreen({ navigation }) {
                 </View>
               </View>
 
-              {activeQuote && !isZen ? (
+              {settings.show_wishes !== 'false' && dailyWish?.text ? (
+                <View
+                  style={[
+                    styles.quoteBox,
+                    {
+                      backgroundColor: dailyWish.isOccasion ? theme.accentSoft : theme.trackBg,
+                      borderColor: dailyWish.isOccasion ? theme.accentBorder : theme.accentBorderRecessed,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.quoteText, { color: dailyWish.isOccasion ? theme.accent : theme.textMuted, fontWeight: '700' }]} numberOfLines={2}>
+                    {dailyWish.text}
+                  </Text>
+                </View>
+              ) : activeQuote && !isZen ? (
                 <TouchableOpacity
                   activeOpacity={0.75}
                   onPress={refreshQuote}
@@ -691,9 +751,14 @@ export default function HomeScreen({ navigation }) {
             <View style={styles.previewHeader}>
               <View style={styles.previewTitleRow}>
                 <Ionicons name="checkbox" size={16} color={theme.accent} />
-                <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0, fontSize: 14.5 }]}>
-                  Today’s Active Tasks
-                </Text>
+                <View>
+                  <Text style={[styles.cardTitle, { color: theme.text, marginBottom: 0, fontSize: 14.5 }]}>
+                    Today’s Active Tasks
+                  </Text>
+                  <Text style={{ fontSize: 9.5, fontWeight: '700', color: theme.textMuted }}>
+                    {audienceLabels.scheduleTitle}
+                  </Text>
+                </View>
                 {activeWindowTasks.length > 0 ? (
                   <View style={[styles.inlineBadge, { backgroundColor: theme.accentSoft }]}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: theme.accent }}>
@@ -1875,32 +1940,19 @@ export default function HomeScreen({ navigation }) {
               })}
             </View>
 
-            {/* Row 4: Cockpit Mode Quick Switcher */}
-            <View style={{ flexDirection: 'row', gap: 5 }}>
-              {COCKPIT_MODES.map((cm) => {
-                const sel = cockpitMode === cm.key;
-                return (
-                  <TouchableOpacity
-                    key={cm.key}
-                    onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
-                      applyAppearanceSettings({ cockpit_mode: cm.key });
-                    }}
-                    style={[
-                      styles.liveModePill,
-                      {
-                        backgroundColor: sel ? theme.accentSoft : theme.trackBg,
-                        borderColor: sel ? theme.accent : theme.accentBorderRecessed,
-                      },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: sel ? theme.accent : theme.text }}>
-                      {cm.short}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {/* Row 4: Unified Audience Mode Quick Switcher */}
+            <ModeSwitcher
+              settings={settings}
+              theme={theme}
+              compact
+              onSelect={(nextAudience, nextCockpit) => {
+                Haptics.selectionAsync().catch(() => {});
+                applyAppearanceSettings({
+                  audience_mode: nextAudience,
+                  cockpit_mode: nextCockpit,
+                });
+              }}
+            />
 
             {/* Row 4: Cancel / Apply */}
             <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -18,7 +18,9 @@ import { StatusBar } from 'expo-status-bar';
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
 import NeuRecessed from '../components/NeuRecessed';
+import NeuToggle from '../components/NeuToggle';
 import { CLOUD_MODES, CLOUD_MODE_LABELS } from '../config/cloudConfig';
+import { isFlagOn } from '../config/featureFlags';
 import { useApp } from '../context/AppContext';
 import {
   getSyncSummary,
@@ -69,6 +71,7 @@ function formatRelativeTime(ts) {
 export default function DeveloperDashboardScreen() {
   const {
     theme,
+    settings,
     devSession,
     devRevealKey,
     devPuzzleCode,
@@ -145,7 +148,10 @@ export default function DeveloperDashboardScreen() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const id = setTimeout(() => {
+      loadData();
+    }, 0);
+    return () => clearTimeout(id);
   }, [loadData]);
 
   const locationBreakdown = useMemo(() => {
@@ -365,7 +371,16 @@ export default function DeveloperDashboardScreen() {
               {devSession?.email}
             </Text>
           </View>
-          <NeuButton size="sm" theme={theme} onPress={exitDeveloperMode}>
+          <NeuButton
+            size="sm"
+            theme={theme}
+            onPress={() => {
+              if (!__DEV__ && isFlagOn(settings, 'dev_monitor')) {
+                saveSettingValue('dev_monitor', '0');
+              }
+              exitDeveloperMode();
+            }}
+          >
             <Ionicons name="log-out-outline" size={16} color={theme.danger} />
             <Text style={{ fontSize: 12, fontWeight: '700', color: theme.danger }}>Exit</Text>
           </NeuButton>
@@ -482,6 +497,40 @@ export default function DeveloperDashboardScreen() {
         {/* TAB 2: DEVELOPERS */}
         {activeTab === 'developers' ? (
           <>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Feature Flags & Diagnostics
+            </Text>
+            <NeuCard theme={theme} radius={20} padding={14} style={{ marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>Dev Monitor</Text>
+                  <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
+                    Floating Drag / Events / Health overlay (auto-hides on logout)
+                  </Text>
+                </View>
+                <NeuToggle
+                  value={isFlagOn(settings, 'dev_monitor')}
+                  onValueChange={(nextVal) => saveSettingValue('dev_monitor', nextVal ? '1' : '0')}
+                  theme={theme}
+                />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>
+                    Widget Studio V2 (ff_studio_v2)
+                  </Text>
+                  <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
+                    Canva-style grid studio (ON by default)
+                  </Text>
+                </View>
+                <NeuToggle
+                  value={isFlagOn(settings, 'ff_studio_v2')}
+                  onValueChange={(nextVal) => saveSettingValue('ff_studio_v2', nextVal ? '1' : '0')}
+                  theme={theme}
+                />
+              </View>
+            </NeuCard>
+
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
               Developers List ({devAccounts.length}/{MAX_DEVELOPER_ACCOUNTS})
             </Text>

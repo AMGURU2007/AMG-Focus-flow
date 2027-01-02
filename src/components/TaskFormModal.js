@@ -23,7 +23,7 @@ import {
   formatTime12h,
   isValidDateYYYYMMDD,
 } from '../services/taskWindowEngine';
-import { hexToRgba } from '../theme/tokens';
+import { PRIORITY_MATRIX_TAGS, hexToRgba } from '../theme/tokens';
 
 const PRE_ALERT_OPTIONS = [
   { mins: 5, label: '5 min' },
@@ -313,6 +313,56 @@ export default function TaskFormModal({
             <Text style={[styles.helperText, { color: theme.textSoft }]}>
               Pre-alert {preAlertMinutes}m before {formatTime12h(fromTime)} · Auto completion check 15m after {formatTime12h(toTime)} (auto-logs ABSENT if uncompleted).
             </Text>
+
+            <Text style={[styles.label, { color: theme.textMuted }]}>Priority Matrix Tag</Text>
+            <View style={[styles.leadRow, { marginBottom: 10 }]}>
+              {PRIORITY_MATRIX_TAGS.map((tag) => {
+                const isActive =
+                  (tag.key === 'urgent' && priority === 2) ||
+                  (tag.key === 'deep_work' && priority !== 2 && cognitiveLoad === 'DEEP') ||
+                  (tag.key === 'quick_5m' && priority !== 2 && cognitiveLoad === 'LIGHT');
+                return (
+                  <TouchableOpacity
+                    key={tag.key}
+                    onPress={() => {
+                      if (tag.key === 'urgent') {
+                        setPriority(2);
+                      } else if (tag.key === 'deep_work') {
+                        setPriority(1);
+                        setCognitiveLoad('DEEP');
+                      } else {
+                        setPriority(1);
+                        setCognitiveLoad('LIGHT');
+                      }
+                    }}
+                    style={[
+                      styles.leadChip,
+                      {
+                        backgroundColor: isActive ? tag.color : theme.trackBg,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={tag.icon}
+                      size={12}
+                      color={isActive ? '#FFFFFF' : tag.color}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: isActive ? '#FFFFFF' : theme.text,
+                      }}
+                    >
+                      {tag.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <Text style={[styles.label, { color: theme.textMuted }]}>Cognitive Energy Level</Text>
             <View style={styles.leadRow}>

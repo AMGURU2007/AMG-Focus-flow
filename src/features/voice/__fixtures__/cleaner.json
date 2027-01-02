@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "input": "um uh finish physics revision tmrw at 5 pm",
+    "expectedCleaned": "Finish physics revision tomorrow at 5 PM",
+    "expectedIntent": "Task",
+    "note": "Leading fillers + tmrw shorthand + time normalization"
+  },
+  {
+    "id": 2,
+    "input": "call mom at 4 pm no wait 5:30 pm",
+    "expectedCleaned": "Call mom at 5:30 PM",
+    "expectedIntent": "Task",
+    "note": "Self-correction replaces only the time span"
+  },
+  {
+    "id": 3,
+    "input": "remind me to take medicine at 8 pm no I mean 9 pm",
+    "expectedCleaned": "Remind me to take medicine at 9 PM",
+    "expectedIntent": "Reminder",
+    "note": "Reminder prefix preserved with time correction"
+  },
+  {
+    "id": 4,
+    "input": "send mail to Priya no I mean to Karthik",
+    "expectedCleaned": "Send mail to Karthik",
+    "expectedIntent": "Action Item",
+    "note": "Preposition-matched replacement"
+  },
+  {
+    "id": 5,
+    "input": "submit lab report tomorrow actually Friday",
+    "expectedCleaned": "Submit lab report Friday",
+    "expectedIntent": "Task",
+    "note": "Day token replacement with actually"
+  },
+  {
+    "id": 6,
+    "input": "buy groceries scratch that pay electricity bill tonight",
+    "expectedCleaned": "Pay electricity bill tonight",
+    "expectedIntent": "Task",
+    "note": "Full-reset scratch that drops preceding clause"
+  },
+  {
+    "id": 7,
+    "input": "um basically follow up with Ravi on the Q4 deck",
+    "expectedCleaned": "Follow up with Ravi on the Q4 deck",
+    "expectedIntent": "Action Item",
+    "note": "Filler strip + action item detection"
+  },
+  {
+    "id": 8,
+    "input": "set a reminder to call the dentist in 30 mins",
+    "expectedCleaned": "Set a reminder to call the dentist in 30 min",
+    "expectedIntent": "Reminder",
+    "note": "Relative time reminder + mins normalization"
+  },
+  {
+    "id": 9,
+    "input": "action item: send the invoice to Acme client",
+    "expectedCleaned": "Action item: send the invoice to Acme client",
+    "expectedIntent": "Action Item",
+    "note": "Explicit action item cue"
+  },
+  {
+    "id": 10,
+    "input": "idea: build an offline flashcard deck for organic chemistry reactions",
+    "expectedCleaned": "Idea: build an offline flashcard deck for organic chemistry reactions",
+    "expectedIntent": "Voice Note",
+    "note": "Idea prefix routes to Voice Note"
+  },
+  {
+    "id": 11,
+    "input": "uh நாளைக்கு காலை 7 மணிக்கு கணிதம் படிக்கணும்",
+    "expectedCleaned": "நாளைக்கு காலை 7 மணிக்கு கணிதம் படிக்கணும்",
+    "expectedIntent": "Task",
+    "note": "Tamil script preserved verbatim with filler stripped"
+  },
+  {
+    "id": 12,
+    "input": "நாளைக்கு meeting 6 pm ஞாபகப்படுத்து",
+    "expectedCleaned": "நாளைக்கு meeting 6 PM ஞாபகப்படுத்து",
+    "expectedIntent": "Reminder",
+    "note": "Tamil reminder keyword preserved"
+  },
+  {
+    "id": 13,
+    "input": "um naalaiku morning assignment submit pannanum",
+    "expectedCleaned": "Naalaiku morning assignment submit pannanum",
+    "expectedIntent": "Task",
+    "note": "Tanglish task preserved without mangling"
+  },
+  {
+    "id": 14,
+    "input": "amg standup 10 am remind pannu",
+    "expectedCleaned": "Amg standup 10 AM remind pannu",
+    "expectedIntent": "Reminder",
+    "note": "Tanglish reminder keyword"
+  },
+  {
+    "id": 15,
+    "input": "uh कल सुबह 8 बजे नोट्स पढ़ना है",
+    "expectedCleaned": "कल सुबह 8 बजे नोट्स पढ़ना है",
+    "expectedIntent": "Task",
+    "note": "Hindi Devanagari script preserved"
+  },
+  {
+    "id": 16,
+    "input": "कल 5 बजे डॉक्टर को कॉल याद दिलाना",
+    "expectedCleaned": "कल 5 बजे डॉक्टर को कॉल याद दिलाना",
+    "expectedIntent": "Reminder",
+    "note": "Hindi reminder keyword preserved"
+  },
+  {
+    "id": 17,
+    "input": "erm you know reply to Sarah after the meeting",
+    "expectedCleaned": "Reply to Sarah after the meeting",
+    "expectedIntent": "Action Item",
+    "note": "Multi-word fillers + post-meeting action item"
+  },
+  {
+    "id": 18,
+    "input": "note to self: I like, like, the calm pace we had this week",
+    "expectedCleaned": "Note to self: I like, the calm pace we had this week",
+    "expectedIntent": "Voice Note",
+    "note": "Verb like preserved while comma-wrapped filler like stripped"
+  },
+  {
+    "id": 19,
+    "input": "book train ticket cancel that book flight ticket at 7 am",
+    "expectedCleaned": "Book flight ticket at 7 AM",
+    "expectedIntent": "Task",
+    "note": "Cancel that reset phrase"
+  },
+  {
+    "id": 20,
+    "input": "We covered thermodynamics in class today. Entropy always increases in isolated systems. Need to review the worked examples before the quiz next week.",
+    "expectedCleaned": "We covered thermodynamics in class today. Entropy always increases in isolated systems. Need to review the worked examples before the quiz next week.",
+    "expectedIntent": "Voice Note",
+    "note": "Multi-sentence lecture dictation routes to Voice Note"
+  }
+]

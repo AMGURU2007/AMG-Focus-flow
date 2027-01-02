@@ -1,4 +1,6 @@
 import * as SQLite from 'expo-sqlite';
+import { devBus } from '../dev/devBus';
+import { run001AudienceTables } from './migrations/001_audience_tables';
 import { DEFAULT_CLOUD_CONFIG } from '../config/cloudConfig';
 import {
   addMinutesToHHMM,
@@ -33,6 +35,13 @@ const DEFAULT_SETTINGS = {
   color_theme: 'coral', // 'coral' | 'sky' | 'sage' | 'lavender' | 'rose' | 'gold' | 'custom'
   custom_accent_hex: '#FF5A36',
   cockpit_mode: 'internship', // 'student' | 'internship' | 'zen'
+  audience_mode: 'hybrid', // 'student' | 'working_pro' | 'hybrid'
+  work_hours_boundary_enabled: 'false',
+  work_hours_start: '09:00',
+  work_hours_end: '18:00',
+  show_wishes: 'true',
+  user_birthday_mmdd: '',
+  user_anniversary_mmdd: '',
   water_goal_glasses: '8',
   water_today_date: '',
   water_today_glasses: '0',
@@ -627,6 +636,8 @@ export async function initDatabase() {
       "ALTER TABLE sticky_notes ADD COLUMN size_preset TEXT NOT NULL DEFAULT 'small_2x2';",
       'ALTER TABLE tasks ADD COLUMN is_mit INTEGER NOT NULL DEFAULT 0;',
       "ALTER TABLE tasks ADD COLUMN cognitive_load TEXT NOT NULL DEFAULT 'DEEP';",
+      "ALTER TABLE voice_notes ADD COLUMN raw_text TEXT NOT NULL DEFAULT '';",
+      "ALTER TABLE voice_notes ADD COLUMN cleaned_text TEXT NOT NULL DEFAULT '';",
     ];
     for (const sql of v12Alters) {
       try {
@@ -662,6 +673,7 @@ export async function initDatabase() {
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     }
 
+    await run001AudienceTables(db);
     return db;
   } catch (err) {
     console.error('Database initialization error:', err);
@@ -972,7 +984,12 @@ export async function deleteWidgetNoteMapping(widgetId) {
 
 export async function deleteStickyNote(id) {
   const db = await getDb();
-  await db.runAsync('DELETE FROM sticky_notes WHERE id = ?;', [Number(id)]);
+  const numId = Number(id);
+  await db.runAsync('DELETE FROM widget_note_map WHERE sticky_note_id = ?;', [numId]);
+  await db.runAsync('DELETE FROM sticky_notes WHERE id = ?;', [numId]);
+  await db.runAsync(
+    'DELETE FROM widget_note_map WHERE sticky_note_id NOT IN (SELECT id FROM sticky_notes);'
+  );
 }
 
 /* ==================== VOICE NOTES (100% LOCAL BOOK) ==================== */
@@ -982,30 +999,44 @@ export async function getVoiceNotes() {
   return db.getAllAsync('SELECT * FROM voice_notes ORDER BY page_number ASC, id ASC;');
 }
 
-export async function createVoiceNote({ title = '', content = '', mode = 'FULL' } = {}) {
+export async function createVoiceNote({
+  title = '',
+  content = '',
+  mode = 'FULL',
+  raw_text = '',
+  cleaned_text = '',
+} = {}) {
   const db = await getDb();
   const maxRow = await db.getFirstAsync('SELECT COALESCE(MAX(page_number), 0) AS mx FROM voice_notes;');
   const pageNumber = Number(maxRow?.mx || 0) + 1;
   const now = Date.now();
   const safeTitle = String(title || '').trim() || 'Untitled';
   const safeMode = mode === 'HINTS' ? 'HINTS' : 'FULL';
+  const safeContent = String(content || '');
+  const safeRaw = String(raw_text || safeContent);
+  const safeCleaned = String(cleaned_text || safeContent);
   const res = await db.runAsync(
-    'INSERT INTO voice_notes (title, content, mode, page_number, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?);',
-    [safeTitle, String(content || ''), safeMode, pageNumber, now, now]
+    'INSERT INTO voice_notes (title, content, mode, raw_text, cleaned_text, page_number, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);',
+    [safeTitle, safeContent, safeMode, safeRaw, safeCleaned, pageNumber, now, now]
   );
   return res.lastInsertRowId;
 }
 
-export async function updateVoiceNote(id, { title, content, mode } = {}) {
+export async function updateVoiceNote(
+  id,
+  { title, content, mode, raw_text, cleaned_text } = {}
+) {
   const db = await getDb();
   const existing = await db.getFirstAsync('SELECT * FROM voice_notes WHERE id = ?;', [Number(id)]);
   if (!existing) return;
   await db.runAsync(
-    'UPDATE voice_notes SET title = ?, content = ?, mode = ?, updated_at = ? WHERE id = ?;',
+    'UPDATE voice_notes SET title = ?, content = ?, mode = ?, raw_text = ?, cleaned_text = ?, updated_at = ? WHERE id = ?;',
     [
       title !== undefined ? String(title) : existing.title,
       content !== undefined ? String(content) : existing.content,
       mode !== undefined ? (mode === 'HINTS' ? 'HINTS' : 'FULL') : existing.mode,
+      raw_text !== undefined ? String(raw_text) : String(existing.raw_text || existing.content || ''),
+      cleaned_text !== undefined ? String(cleaned_text) : String(existing.cleaned_text || existing.content || ''),
       Date.now(),
       Number(id),
     ]
@@ -1026,6 +1057,7 @@ export async function wipeAllLocalUserData() {
     await db.runAsync('DELETE FROM work_logs;');
     await db.runAsync('DELETE FROM tracks;');
     await db.runAsync('DELETE FROM reminders;');
+    await db.runAsync('DELETE FROM widget_note_map;');
     await db.runAsync('DELETE FROM sticky_notes;');
     await db.runAsync('DELETE FROM voice_notes;');
     await db.runAsync('DELETE FROM exams;');
@@ -1201,6 +1233,7 @@ export async function getAllSettings() {
 }
 
 export async function setSetting(key, value) {
+  devBus.emit('db.write', { sql: `setting ${String(key)}`.slice(0, 40) });
   const db = await getDb();
   await db.runAsync(
     'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?);',
@@ -1979,4 +2012,4 @@ export async function restoreStrictFocusLockInDb() {
   await setSetting('strict_focus_lock_active', '0');
 }
 
-export { addMinutesToHHMM };
+export { addMinutesToHHMM, getDb };

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Modal,
@@ -35,6 +35,7 @@ import {
   sendTestAlert,
 } from '../services/notificationService';
 import { isBiometricAvailable, persistSecureLockFlag } from '../services/securityService';
+import ModeSwitcher from '../features/audienceMode/ModeSwitcher';
 import {
   BASE_SURFACE_MODES,
   COCKPIT_MODES,
@@ -118,7 +119,20 @@ export default function SettingsScreen({ navigation }) {
   const [trTargetHours, setTrTargetHours] = useState('10');
   const [trPeriod, setTrPeriod] = useState('WEEKLY');
 
-  useEffect(() => {
+  const settingsSyncKey = [
+    settings.user_name || '',
+    settings.user_role_subtitle || '',
+    settings.user_phone || '',
+    settings.user_email || '',
+    settings.user_country || 'India',
+    settings.user_state || 'Tamil Nadu',
+    settings.incomplete_alert_time || '18:00',
+    settings.morning_prompt_time || '05:00',
+    settings.night_reflection_time || '21:30',
+  ].join('\0');
+  const [prevSyncKey, setPrevSyncKey] = useState(settingsSyncKey);
+  if (settingsSyncKey !== prevSyncKey) {
+    setPrevSyncKey(settingsSyncKey);
     setDisplayName(settings.user_name || '');
     setRoleSubtitle(settings.user_role_subtitle || '');
     setPhoneNumber(settings.user_phone || '');
@@ -128,17 +142,7 @@ export default function SettingsScreen({ navigation }) {
     setAlertTime(settings.incomplete_alert_time || '18:00');
     setMorningTime(settings.morning_prompt_time || '05:00');
     setNightTime(settings.night_reflection_time || '21:30');
-  }, [
-    settings.user_name,
-    settings.user_role_subtitle,
-    settings.user_phone,
-    settings.user_email,
-    settings.user_country,
-    settings.user_state,
-    settings.incomplete_alert_time,
-    settings.morning_prompt_time,
-    settings.night_reflection_time,
-  ]);
+  }
 
   const openNewTrack = () => {
     setEditingTrack(null);
@@ -564,6 +568,139 @@ export default function SettingsScreen({ navigation }) {
               Replay Full App Tour
             </Text>
           </NeuButton>
+        </NeuCard>
+
+        {/* ==================== AUDIENCE MODE, WORK-HOURS & DAILY WISHES ==================== */}
+        <NeuCard theme={theme} radius={22} padding={15} style={styles.card}>
+          <GroupHeader
+            icon="sparkles-outline"
+            title="Mode, Work Hours & Wishes"
+            subtitle="Switch Student / Working Pro / Hybrid & offline daily greetings"
+            theme={theme}
+          />
+
+          <View style={{ marginBottom: 12 }}>
+            <ModeSwitcher
+              settings={settings}
+              theme={theme}
+              onSelect={(nextAudience, nextCockpit) => {
+                saveSettingValue('audience_mode', nextAudience);
+                saveSettingValue('cockpit_mode', nextCockpit);
+                syncEveningAlertNow?.();
+              }}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>Work-Hours Boundary</Text>
+              <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
+                Suppresses non-urgent work alerts outside {settings.work_hours_start || '09:00'}–{settings.work_hours_end || '18:00'}
+              </Text>
+            </View>
+            <NeuToggle
+              value={settings.work_hours_boundary_enabled === 'true'}
+              onValueChange={async () => {
+                await toggleBooleanSetting('work_hours_boundary_enabled');
+                syncEveningAlertNow?.();
+              }}
+              theme={theme}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Work Start (HH:mm)</Text>
+              <TextInput
+                value={settings.work_hours_start || '09:00'}
+                onChangeText={(v) => saveSettingValue('work_hours_start', v)}
+                placeholder="09:00"
+                placeholderTextColor={theme.textSoft}
+                style={{
+                  backgroundColor: theme.trackBg,
+                  color: theme.text,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Work End (HH:mm)</Text>
+              <TextInput
+                value={settings.work_hours_end || '18:00'}
+                onChangeText={(v) => saveSettingValue('work_hours_end', v)}
+                placeholder="18:00"
+                placeholderTextColor={theme.textSoft}
+                style={{
+                  backgroundColor: theme.trackBg,
+                  color: theme.text,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              />
+            </View>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>Show Daily Wishes</Text>
+              <Text style={{ fontSize: 10.5, color: theme.textMuted }}>
+                Offline occasion & weekday wishes on Home & Widget
+              </Text>
+            </View>
+            <NeuToggle
+              value={settings.show_wishes !== 'false'}
+              onValueChange={(nextVal) =>
+                saveSettingValue('show_wishes', nextVal ? 'true' : 'false')
+              }
+              theme={theme}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Birthday (MM-DD)</Text>
+              <TextInput
+                value={settings.user_birthday_mmdd || ''}
+                onChangeText={(v) => saveSettingValue('user_birthday_mmdd', v)}
+                placeholder="08-14"
+                placeholderTextColor={theme.textSoft}
+                style={{
+                  backgroundColor: theme.trackBg,
+                  color: theme.text,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Anniversary (MM-DD)</Text>
+              <TextInput
+                value={settings.user_anniversary_mmdd || ''}
+                onChangeText={(v) => saveSettingValue('user_anniversary_mmdd', v)}
+                placeholder="12-02"
+                placeholderTextColor={theme.textSoft}
+                style={{
+                  backgroundColor: theme.trackBg,
+                  color: theme.text,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  fontSize: 12,
+                  fontWeight: '700',
+                }}
+              />
+            </View>
+          </View>
         </NeuCard>
 
         {/* ==================== GROUP 3: FOCUS TRACKS & DAILY TARGETS ==================== */}

@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { shouldSuppressNonUrgentWorkAlert } from '../features/audienceMode/audienceMode';
 import { isValidHHMM } from './taskWindowEngine';
+import { devBus } from '../dev/devBus';
 
 const EVENING_ALERT_ID = 'amg-evening-incomplete-alert';
 export const MORNING_PLAN_ALERT_ID = 'amg-morning-plan-alert';
@@ -20,14 +22,16 @@ export const LEARNING_NUDGE_START_ACTION = 'START_NOW';
 export const LEARNING_NUDGE_SNOOZE_ACTION = 'SNOOZE_5';
 
 const HIGH_SOUND_VIBRATE_CONFIG = {
-  importance: Notifications.AndroidImportance.MAX,
+  // eslint-disable-next-line import/namespace
+  importance: Notifications.AndroidImportance?.MAX ?? 5,
   sound: 'default',
   enableVibrate: true,
   vibrationPattern: [0, 250, 200, 250],
   enableLights: true,
   lightColor: '#FF5A36',
   bypassDnd: false,
-  lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  // eslint-disable-next-line import/namespace
+  lockscreenVisibility: Notifications.AndroidNotificationVisibility?.PUBLIC ?? 1,
 };
 
 // Configure foreground presentation lazily — respects device sound/vibrate settings.
@@ -136,6 +140,19 @@ export async function syncEveningIncompleteAlert(
     const timeStr = isValidHHMM(settings.incomplete_alert_time)
       ? settings.incomplete_alert_time.trim()
       : '18:00';
+    const hasUrgentPending = (todayIncompleteTasks || []).some(
+      (t) => Number(t?.priority || 0) >= 2 || String(t?.priority_tag || '').toLowerCase() === 'urgent'
+    );
+    if (
+      !hasUrgentPending &&
+      shouldSuppressNonUrgentWorkAlert(
+        { priority: 1, title: 'Daily check-in' },
+        settings,
+        timeStr
+      )
+    ) {
+      return { scheduled: false, reason: 'work_hours_boundary' };
+    }
     const [hour, minute] = timeStr.split(':').map(Number);
 
     const pendingCount = todayIncompleteTasks.length;
@@ -188,6 +205,9 @@ export async function scheduleTaskWindowReminder(task, settings = {}) {
     const startDate = new Date(y, (m || 1) - 1, d || 1, sh || 0, sm || 0, 0);
     const preMin = Math.max(0, Number(task?.pre_alert_minutes ?? 15));
     const preAlertDate = new Date(startDate.getTime() - preMin * 60000);
+    if (shouldSuppressNonUrgentWorkAlert(task, settings, preAlertDate)) {
+      return false;
+    }
 
     await ensureNotificationChannel();
 
@@ -268,6 +288,7 @@ export async function sendSoundVibrationTestNotification() {
 }
 
 export async function scheduleReminderNotification(reminder) {
+  devBus.emit('notif.schedule', { id: reminder?.id, at: `${reminder?.reminder_date || 'daily'} ${reminder?.reminder_time || ''}`, title: reminder?.title });
   try {
     const perm = await requestNotificationPermissions();
     if (!perm.granted) return null;
@@ -442,6 +463,7 @@ export async function scheduleSmartPreAlerts({
 }
 
 export async function cancelReminderNotification(notificationId) {
+  devBus.emit('notif.cancel', { id: notificationId });
   if (!notificationId) return;
   try {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
@@ -603,6 +625,9 @@ export async function scheduleSingleRoutineStartNotification(routineTask, settin
 
     const startStr = routineTask.from_time || routineTask.visible_from_time;
     if (!isValidHHMM(startStr)) return false;
+    if (shouldSuppressNonUrgentWorkAlert(routineTask, settings, startStr)) {
+      return false;
+    }
     const [hour, minute] = startStr.split(':').map(Number);
     const routineName = String(
       routineTask.title || routineTask.routine_group || 'Daily Routine'
@@ -667,6 +692,7 @@ export async function syncDailyRoutineAlerts(tasks = [], settings = {}) {
     for (const r of routines) {
       const startStr = r.from_time || r.visible_from_time;
       if (!isValidHHMM(startStr)) continue;
+      if (shouldSuppressNonUrgentWorkAlert(r, settings, startStr)) continue;
       const [hour, minute] = startStr.split(':').map(Number);
       const routineName = String(r.title || r.routine_group || 'Daily Routine').trim();
 

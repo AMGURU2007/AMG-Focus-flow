@@ -36,6 +36,7 @@ import ThemeSettingsScreen from './src/screens/ThemeSettingsScreen';
 import WidgetStudioScreen from './src/screens/WidgetStudioScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { pinAndroidWidget } from './src/widget/widgetBridge';
+import { isFlagOn } from './src/config/featureFlags';
 import SignInScreen from './src/screens/SignInScreen';
 import DeveloperLoginScreen from './src/screens/DeveloperLoginScreen';
 import DeveloperDashboardScreen from './src/screens/DeveloperDashboardScreen';
@@ -160,6 +161,9 @@ function MainShell() {
   } = useApp();
   const [locked, setLocked] = useState(false);
   const [checkedInitialLock, setCheckedInitialLock] = useState(false);
+  // Lazy require: only evaluated when __DEV__ or an authenticated developer session is active.
+  const canShowDevMonitor = (__DEV__ || Boolean(devSession)) && isFlagOn(settings, 'dev_monitor');
+  const DevMonitorOverlay = canShowDevMonitor ? require('./src/dev/DevMonitorOverlay').default : null;
 
   // Permanently sync OS window background to eliminate white corners in Dark Mode
   useEffect(() => {
@@ -217,14 +221,17 @@ function MainShell() {
   ]);
 
   useEffect(() => {
-    if (!isReady || checkedInitialLock) return;
-    setCheckedInitialLock(true);
-    if (settings.biometric_lock_enabled === 'true') {
-      setLocked(true);
-      authenticateUser('Unlock AMG Focus Flow').then((res) => {
-        if (res.success) setLocked(false);
-      });
-    }
+    if (!isReady || checkedInitialLock) return undefined;
+    const id = setTimeout(() => {
+      setCheckedInitialLock(true);
+      if (settings.biometric_lock_enabled === 'true') {
+        setLocked(true);
+        authenticateUser('Unlock AMG Focus Flow').then((res) => {
+          if (res.success) setLocked(false);
+        });
+      }
+    }, 0);
+    return () => clearTimeout(id);
   }, [isReady, checkedInitialLock, settings.biometric_lock_enabled]);
 
   if (bootError) {
@@ -254,7 +261,14 @@ function MainShell() {
   }
 
   if (devSession) {
-    return <DeveloperDashboardScreen />;
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <DeveloperDashboardScreen />
+        {DevMonitorOverlay ? (
+          <DevMonitorOverlay onClose={() => saveSettingValue('dev_monitor', '0')} />
+        ) : null}
+      </View>
+    );
   }
 
   if (devLoginVisible) {
@@ -340,6 +354,8 @@ function MainShell() {
       />
 
       <CelebrationBurst celebration={celebration} theme={theme} />
+
+      {DevMonitorOverlay ? <DevMonitorOverlay onClose={() => saveSettingValue('dev_monitor', '0')} /> : null}
     </View>
   );
 }

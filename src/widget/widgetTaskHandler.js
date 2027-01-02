@@ -31,6 +31,7 @@ import {
   cycleSmileyWidgetInteraction,
   getSmileyWidgetState,
 } from '../services/widgetBlocksService';
+import { getDailyWish } from '../utils/wishesEngine';
 import { buildTheme } from '../theme/tokens';
 import { FocusDashboardWidget } from './FocusDashboardWidget';
 import { StickyNoteWidget } from './StickyNoteWidget';
@@ -127,6 +128,15 @@ async function loadFreshDashboardSnapshot() {
       bgPhotoUri: settings.widget_bg_photo_uri || '',
       bgOverlayMode: settings.widget_bg_overlay_mode || 'dark',
       bgOverlayOpacity: Number(settings.widget_bg_overlay_opacity || 0.52),
+      showWishes: settings.show_wishes !== 'false',
+      audienceMode: settings.audience_mode || 'hybrid',
+      dailyWish: getDailyWish(now, {
+        country: settings.user_country || 'India',
+        state: settings.user_state || 'Tamil Nadu',
+        birthdayMMDD: settings.user_birthday_mmdd || '',
+        anniversaryMMDD: settings.user_anniversary_mmdd || '',
+        userName: settings.user_name || '',
+      }),
     }),
   };
 }

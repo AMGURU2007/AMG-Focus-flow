@@ -1,5 +1,9 @@
 import React from 'react';
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import {
+  getStickyShapeRadius,
+  getStickySizePreset,
+} from '../features/stickyNotes/stickySizePresets';
 import { getPaperColorMeta, getPaperFontScale } from './stickyPaperPresets';
 
 function parseChecklistLine(raw = '') {
@@ -64,7 +68,9 @@ export function StickyNoteWidget({
   const styleCfg = stickyStyle || {};
   const format = normalizeStickyFormat(note?.paper_style || styleCfg.paperStyle || 'executive');
   const sizePreset = note?.size_preset || styleCfg.sizePreset || 'small_2x2';
-  const fontSizeId = note?.font_size || (sizePreset === 'large_4x2' ? 'large' : 'medium');
+  const presetMeta = getStickySizePreset(sizePreset);
+  const roundness = styleCfg.roundness || 'rounded';
+  const fontSizeId = note?.font_size || presetMeta.fontSize || 'medium';
   const fontStyleId = note?.font_style || styleCfg.fontStyle || 'clean';
   const scale = getPaperFontScale(fontSizeId);
   const fontFamily = fontStyleId === 'handwritten' ? 'serif' : 'sans-serif';
@@ -90,7 +96,8 @@ export function StickyNoteWidget({
     : [];
   const parsedLines = rawLines.map(parseChecklistLine);
   const doneCount = parsedLines.filter((l) => l.checked).length;
-  const maxLines = isCompact ? 3 : 5;
+  const maxLines =
+    sizePreset === 'large_4x2' ? 6 : sizePreset === 'medium_3x2' ? 5 : isCompact ? 3 : 5;
   const visibleLines = parsedLines.slice(0, maxLines);
   const isSingleThought = rawLines.length === 1;
 
@@ -231,7 +238,7 @@ export function StickyNoteWidget({
           height: 'match_parent',
           width: 'match_parent',
           backgroundColor: bg,
-          borderRadius: 18,
+          borderRadius: getStickyShapeRadius(roundness, 18),
           flexDirection: 'column',
           borderWidth: 1,
           borderColor: borderCol,
@@ -322,7 +329,7 @@ export function StickyNoteWidget({
           height: 'match_parent',
           width: 'match_parent',
           backgroundColor: '#FFFFFF',
-          borderRadius: 14,
+          borderRadius: getStickyShapeRadius(roundness, 14),
           flexDirection: 'row',
           borderWidth: 1,
           borderColor: '#0F172A1E',
@@ -380,7 +387,7 @@ export function StickyNoteWidget({
           height: 'match_parent',
           width: 'match_parent',
           backgroundColor: '#FFFFFF',
-          borderRadius: 18,
+          borderRadius: getStickyShapeRadius(roundness, 18),
           padding: 7,
           flexDirection: 'column',
           borderWidth: 1,
@@ -436,7 +443,7 @@ export function StickyNoteWidget({
           height: 'match_parent',
           width: 'match_parent',
           backgroundColor: '#151923FF',
-          borderRadius: 20,
+          borderRadius: getStickyShapeRadius(roundness, 20),
           padding: isCompact ? 10 : 12,
           flexDirection: 'column',
           justifyContent: 'space-between',
@@ -524,7 +531,7 @@ export function StickyNoteWidget({
         height: 'match_parent',
         width: 'match_parent',
         backgroundColor: bg,
-        borderRadius: 14,
+        borderRadius: getStickyShapeRadius(roundness, 14),
         padding: isCompact ? 10 : 12,
         flexDirection: 'column',
         justifyContent: 'space-between',

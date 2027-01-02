@@ -256,6 +256,69 @@ export const BASE_SURFACE_MODES = [
   { key: 'amoled', label: 'AMOLED Black', icon: 'planet-outline' },
 ];
 
+export const AUDIENCE_MODES = [
+  {
+    key: 'student',
+    label: 'Student',
+    icon: 'school-outline',
+    subtitle: 'Classes & Exams, study blocks & exam readiness',
+  },
+  {
+    key: 'working_pro',
+    label: 'Working Pro',
+    icon: 'briefcase-outline',
+    subtitle: 'Meetings & Deadlines, sprints & work-hours boundary',
+  },
+  {
+    key: 'hybrid',
+    label: 'Hybrid',
+    icon: 'layers-outline',
+    subtitle: 'Unified balance of classes, meetings & deadlines',
+  },
+];
+
+export const PRIORITY_MATRIX_TAGS = [
+  { key: 'urgent', label: 'Urgent', color: '#EF4444', icon: 'alert-circle-outline' },
+  { key: 'deep_work', label: 'Deep Work', color: '#6366F1', icon: 'flash-outline' },
+  { key: 'quick_5m', label: 'Quick 5-Min', color: '#10B981', icon: 'timer-outline' },
+];
+
+export function normalizeAudienceMode(raw = 'hybrid') {
+  const k = String(raw || '').toLowerCase();
+  if (k === 'student') return 'student';
+  if (k === 'working_pro' || k === 'internship' || k === 'pro') return 'working_pro';
+  return 'hybrid';
+}
+
+export function getAudienceLabels(raw = 'hybrid') {
+  const mode = normalizeAudienceMode(raw);
+  if (mode === 'student') {
+    return {
+      mode,
+      scheduleTitle: 'Classes & Exams',
+      focusTitle: 'Study Blocks',
+      milestoneTitle: 'Exam Countdown',
+      quickVoiceHint: 'Task, Revision or Voice Note',
+    };
+  }
+  if (mode === 'working_pro') {
+    return {
+      mode,
+      scheduleTitle: 'Meetings & Deadlines',
+      focusTitle: 'Focus Sprints',
+      milestoneTitle: 'Project Milestones',
+      quickVoiceHint: 'Task, Action Item or Voice Note',
+    };
+  }
+  return {
+    mode,
+    scheduleTitle: 'Classes, Meetings & Deadlines',
+    focusTitle: 'Focus & Study Blocks',
+    milestoneTitle: 'Exams & Milestones',
+    quickVoiceHint: 'Task, Action Item or Voice Note',
+  };
+}
+
 export const COCKPIT_MODES = [
   {
     key: 'internship',

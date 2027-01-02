@@ -18,6 +18,10 @@ import {
   DEFAULT_WIDGET_BLOCK_ORDER,
   WIDGET_ICON_SHAPES,
 } from './widgetBridge';
+import {
+  WIDGET_SIZE_SPECS,
+  computeSafeCornerPadding,
+} from '../features/widgetStudio/widgetSizeSpecs';
 
 function formatTimerHMS(totalSec = 0) {
   const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
@@ -99,14 +103,69 @@ function mergeProColors(basePalette, proColors = {}, fallbackAccent = '#FF5A36')
   };
 }
 
-function resolveTickerLine(cfg = {}) {
+function resolveTickerLine(cfg = {}, snapshot = {}) {
+  if (snapshot.showWishes !== false && cfg.showWishes !== false) {
+    const wishText = snapshot?.dailyWish?.text || snapshot?.dailyWish?.shortText;
+    if (wishText && (cfg.tickerMode === 'daily_wish' || snapshot?.dailyWish?.isOccasion)) {
+      return String(wishText).trim();
+    }
+  }
   const mode = cfg.tickerMode || 'single';
   if (mode === 'daily_quote') {
     const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_WIDGET_QUOTES.length;
     return DAILY_WIDGET_QUOTES[dayIdx];
   }
+  if (snapshot.showWishes !== false && cfg.showWishes !== false && snapshot?.dailyWish?.text) {
+    return String(snapshot.dailyWish.text).trim();
+  }
   const custom = String(cfg.tickerText || '').trim();
   return custom || DAILY_WIDGET_QUOTES[0];
+}
+
+/* ==================== Crisp One UI–Style Vector Icons ==================== */
+function buildMicIconSvg(color = '#FFFFFF', size = 14) {
+  const c = String(color || '#FFFFFF').slice(0, 7);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>`;
+}
+
+function buildPlusIconSvg(color = '#FFFFFF', size = 13) {
+  const c = String(color || '#FFFFFF').slice(0, 7);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+}
+
+function buildGearIconSvg(color = '#64748B', size = 13) {
+  const c = String(color || '#64748B').slice(0, 7);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>`;
+}
+
+function buildPlayPauseSvg(isRunning = false, color = '#FFFFFF', size = 12) {
+  const c = String(color || '#FFFFFF').slice(0, 7);
+  if (isRunning) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${c}"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${c}"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.2-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></svg>`;
+}
+
+function VoiceMicButton({ size = 24, iconSize = 13, bgColor, iconColor = '#FFFFFF', borderColor = null, marginRight = 0 }) {
+  return (
+    <FlexWidget
+      clickAction="OPEN_URI"
+      clickActionData={{ uri: 'amgfocusflow://quick/voice' }}
+      accessibilityLabel="Quick voice capture"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size / 2),
+        backgroundColor: bgColor,
+        ...(borderColor ? { borderWidth: 1, borderColor } : {}),
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight,
+      }}
+    >
+      <SvgWidget svg={buildMicIconSvg(iconColor, iconSize)} style={{ width: iconSize, height: iconSize }} />
+    </FlexWidget>
+  );
 }
 
 function TexturedWidgetSurface({
@@ -200,7 +259,7 @@ function FloatingAddPill({ accent, label = '+ Add', compact = false, fontScale =
   );
 }
 
-function FooterUtilityBar({ palette, showAddBtn = true, compact = false, fontScale = 1 }) {
+function FooterUtilityBar({ palette, showAddBtn = true, showVoiceMic = true, compact = false, fontScale = 1 }) {
   return (
     <FlexWidget
       style={{
@@ -208,7 +267,8 @@ function FooterUtilityBar({ palette, showAddBtn = true, compact = false, fontSca
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginTop: compact ? 4 : 5,
+        marginTop: compact ? 3 : 5,
+        flexShrink: 0,
       }}
     >
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -252,7 +312,19 @@ function FooterUtilityBar({ palette, showAddBtn = true, compact = false, fontSca
         </FlexWidget>
       </FlexWidget>
 
-      {showAddBtn ? <FloatingAddPill accent={palette.accent} compact={compact} fontScale={fontScale} /> : null}
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {showVoiceMic ? (
+          <VoiceMicButton
+            size={compact ? 22 : 24}
+            iconSize={compact ? 12 : 13}
+            bgColor={palette.recessedBg}
+            iconColor={palette.accent}
+            borderColor={palette.border}
+            marginRight={showAddBtn ? 5 : 0}
+          />
+        ) : null}
+        {showAddBtn ? <FloatingAddPill accent={palette.accent} compact={compact} fontScale={fontScale} /> : null}
+      </FlexWidget>
     </FlexWidget>
   );
 }
@@ -538,7 +610,9 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
   const showExam = cfg.showExam !== false;
   const showStreak = cfg.showStreak !== false;
   const showAddBtn = cfg.showAddBtn !== false && cfg.showStickyBtn !== false;
+  const showVoiceMic = cfg.showVoiceMic !== false;
   const showTicker = cfg.showTicker !== false;
+  const showWishesLine = cfg.showWishes !== false && snap.showWishes !== false;
   const tickerMode = cfg.tickerMode || 'single';
   const opacity = Number.isFinite(Number(cfg.opacity)) ? Number(cfg.opacity) : 0.92;
   const cornerRadius = Math.max(14, Math.min(36, Number(cfg.cornerRadius) || 24));
@@ -711,15 +785,15 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         <FlexWidget
           clickAction="TOGGLE_TIMER"
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
+            width: 34,
+            height: 34,
+            borderRadius: 17,
             backgroundColor: palette.accent,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }} />
+          <SvgWidget svg={buildPlayPauseSvg(isRunning, '#FFFFFF', 14)} style={{ width: 14, height: 14 }} />
         </FlexWidget>
         <FloatingAddPill accent={palette.accent} label={isRunning ? compactMin : '+ Add'} compact fontScale={fontScale} />
       </TexturedWidgetSurface>
@@ -728,52 +802,89 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
   /* ==================== TIER 2: Compact One UI Pill (~2x1 or 4x1) ==================== */
   if ((hasLiveSize && h < 110 && w >= 130) || (!hasLiveSize && widgetShape === 'pill_oneui')) {
+    const spec2x1 = WIDGET_SIZE_SPECS['2x1'];
+    const pillBtn = spec2x1.actionBtnDp;
+    const pillIcon = spec2x1.iconDp;
+    const pillTaskText = tasks[0] ? String(tasks[0].title || 'Task') : trackName;
+    const pillStatus =
+      isRunning || Number(snap.elapsedSeconds) > 0 ? `${hm} · Active` : `${loggedHours}h · Ready`;
     return (
       <TexturedWidgetSurface
         usePhoto={useCustomPhoto}
         photoUri={bgPhotoUri}
         widgetWidth={effW}
         widgetHeight={effH}
-        borderRadius={999}
+        borderRadius={spec2x1.cornerRadius}
         palette={palette}
-        padding={7}
+        padding={spec2x1.padding}
         flexDirection="row"
         alignItems="center"
       >
-        <FlexWidget style={{ flex: 1, flexDirection: 'column', marginLeft: 5, marginRight: 6 }}>
+        <FlexWidget style={{ flex: 1, flexDirection: 'column', marginLeft: 6, marginRight: 6 }}>
           <TextWidget
-            text={tasks[0] ? `${tasks[0].badge || '⚡'} ${tasks[0].title}` : trackName}
+            text={pillTaskText}
             maxLines={1}
-            style={{ fontSize: 9 * fontScale, fontWeight: 'bold', color: palette.accent }}
+            style={{ fontSize: 10 * fontScale, fontWeight: 'bold', color: palette.textMain }}
           />
           <TextWidget
-            text={isRunning || Number(snap.elapsedSeconds) > 0 ? hm : `${loggedHours}h`}
+            text={pillStatus}
             maxLines={1}
-            style={{ fontSize: 16 * fontScale, fontWeight: 'bold', color: palette.textMain }}
+            style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.accent }}
           />
         </FlexWidget>
 
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginRight: 3 }}>
-          <FlexWidget clickAction="TAP_SMILEY" style={{ marginRight: 6 }}>
-            <SvgWidget svg={smileySvg} style={{ width: 28, height: 28 }} />
-          </FlexWidget>
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginRight: 2, flexShrink: 0 }}>
+          {showVoiceMic ? (
+            <VoiceMicButton
+              size={pillBtn}
+              iconSize={pillIcon}
+              bgColor={palette.cardBg}
+              iconColor={palette.accent}
+              borderColor={palette.border}
+              marginRight={4}
+            />
+          ) : null}
 
           <FlexWidget
             clickAction="TOGGLE_TIMER"
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
+              width: pillBtn,
+              height: pillBtn,
+              borderRadius: Math.round(pillBtn / 2),
               backgroundColor: palette.accent,
               alignItems: 'center',
               justifyContent: 'center',
-              marginRight: showAddBtn ? 5 : 0,
+              marginRight: showAddBtn ? 4 : 0,
             }}
           >
-            <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10, fontWeight: 'bold', color: '#FFFFFF' }} />
+            <SvgWidget
+              svg={buildPlayPauseSvg(isRunning, '#FFFFFF', pillIcon)}
+              style={{ width: pillIcon, height: pillIcon }}
+            />
           </FlexWidget>
 
-          {showAddBtn ? <FloatingAddPill accent={palette.accent} label="+ Add" compact fontScale={fontScale} /> : null}
+          {showAddBtn ? (
+            <FlexWidget
+              clickAction="OPEN_URI"
+              clickActionData={{ uri: 'amgfocusflow://quick/menu' }}
+              accessibilityLabel="Quick add"
+              style={{
+                width: pillBtn,
+                height: pillBtn,
+                borderRadius: Math.round(pillBtn / 2),
+                backgroundColor: palette.cardBg,
+                borderWidth: 1,
+                borderColor: palette.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <SvgWidget
+                svg={buildPlusIconSvg(palette.textMain, pillIcon)}
+                style={{ width: pillIcon, height: pillIcon }}
+              />
+            </FlexWidget>
+          ) : null}
         </FlexWidget>
       </TexturedWidgetSurface>
     );
@@ -781,14 +892,21 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
 
   /* ==================== TIER 3: Medium 4x2 Modular Card ==================== */
   if ((hasLiveSize && h >= 110 && h < 190) || (!hasLiveSize && widgetShape === 'compact_4x2')) {
-    const medTasks = tasks.slice(0, 2);
+    const spec4x2 = WIDGET_SIZE_SPECS['4x2'];
+    const medTasks = tasks.slice(0, 1);
+    const medWishText = resolveTickerLine(cfg, snap);
+    const medRadius = Math.max(14, Math.min(30, Number(cfg.cornerRadius) || spec4x2.cornerRadius));
+    const safeCornerPad = computeSafeCornerPadding(medRadius, spec4x2.padding);
+    const wishSpec = spec4x2.wishBanner;
+    const medBtn = spec4x2.actionBtnDp;
+    const medIcon = spec4x2.iconDp;
     const medRingSvg = buildProgressRingSvg({
       ratio,
       accent: trackColor,
       trackBg: palette.ringTrack,
       textColor: palette.textMain,
-      size: 42,
-      stroke: 5,
+      size: spec4x2.ringDp,
+      stroke: 4.5,
     });
 
     return (
@@ -797,12 +915,14 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         photoUri={bgPhotoUri}
         widgetWidth={effW}
         widgetHeight={effH}
-        borderRadius={cornerRadius}
+        borderRadius={medRadius}
         palette={palette}
-        padding={innerPad}
+        padding={safeCornerPad}
+        justifyContent="space-between"
       >
-        <FlexWidget style={{ width: 'match_parent', flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <FlexWidget style={{ flex: 1.5, flexDirection: 'column', justifyContent: 'space-between', marginRight: 6 }}>
+        {/* Top Row: Track/Timer + Tasks + Smiley/Ring */}
+        <FlexWidget style={{ width: 'match_parent', flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+          <FlexWidget style={{ flex: 1.5, flexDirection: 'column', justifyContent: 'center', marginRight: 6 }}>
             <FlexWidget
               style={{
                 width: 'match_parent',
@@ -815,25 +935,28 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
               <FlexWidget style={{ flex: 1, marginRight: 5 }}>
                 <TextWidget text={trackName} maxLines={1} style={{ fontSize: 9.5 * fontScale, fontWeight: 'bold', color: palette.accent }} />
                 {showTimer ? (
-                  <TextWidget text={timerStr} maxLines={1} style={{ fontSize: 11.5 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
+                  <TextWidget text={timerStr} maxLines={1} style={{ fontSize: 11 * fontScale, fontWeight: 'bold', color: palette.textMain }} />
                 ) : null}
               </FlexWidget>
               <FlexWidget
                 clickAction="TOGGLE_TIMER"
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 13,
+                  width: medBtn,
+                  height: medBtn,
+                  borderRadius: Math.round(medBtn / 2),
                   backgroundColor: palette.accent,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 9.5, color: '#FFFFFF', fontWeight: 'bold' }} />
+                <SvgWidget
+                  svg={buildPlayPauseSvg(isRunning, '#FFFFFF', Math.max(12, medIcon - 6))}
+                  style={{ width: Math.max(12, medIcon - 6), height: Math.max(12, medIcon - 6) }}
+                />
               </FlexWidget>
             </FlexWidget>
 
-            <FlexWidget style={{ flex: 1, width: 'match_parent', justifyContent: 'center' }}>
+            <FlexWidget style={{ width: 'match_parent', justifyContent: 'center' }}>
               {medTasks.length === 0 ? (
                 renderAttractiveEmptyBox(true)
               ) : (
@@ -842,7 +965,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                     key={`md-${t.id || idx}`}
                     task={t}
                     palette={palette}
-                    isLast={idx === medTasks.length - 1}
+                    isLast
                     compact
                     fontScale={fontScale}
                   />
@@ -851,7 +974,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             </FlexWidget>
           </FlexWidget>
 
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
             {showSmiley ? (
               <FlexWidget style={{ marginRight: showRing ? 5 : 0 }}>
                 <SmileyCompanionTile
@@ -859,9 +982,9 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                   companionImg={companionImg}
                   customIconUri={customIconUri}
                   iconShape={iconShape}
-                  iconSizeDp={Math.min(40, iconSizeDp)}
+                  iconSizeDp={Math.min(spec4x2.smileyDp, iconSizeDp)}
                   iconBorderRing={iconBorderRing}
-                  showIconCaption={showIconCaption}
+                  showIconCaption={false}
                   customCaption={iconCaption}
                   mood={smileyMood}
                   palette={palette}
@@ -874,30 +997,66 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
             {showRing ? (
               <FlexWidget
                 style={{
-                  width: 58,
+                  width: 50,
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: palette.cardBg,
-                  borderRadius: 14,
-                  paddingVertical: 5,
-                  paddingHorizontal: 3,
+                  borderRadius: 12,
+                  paddingVertical: 4,
+                  paddingHorizontal: 2,
                   borderWidth: 1,
                   borderColor: palette.border,
                 }}
               >
-                <SvgWidget svg={medRingSvg} style={{ width: 38, height: 38 }} />
+                <SvgWidget svg={medRingSvg} style={{ width: spec4x2.ringDp, height: spec4x2.ringDp }} />
                 <TextWidget
-                  text={`${loggedHours}/${targetHours}h`}
+                  text={`${loggedHours}h`}
                   maxLines={1}
-                  style={{ fontSize: 8.5 * fontScale, fontWeight: 'bold', color: palette.textMain, marginTop: 2 }}
+                  style={{ fontSize: 8 * fontScale, fontWeight: 'bold', color: palette.textMain, marginTop: 1 }}
                 />
               </FlexWidget>
             ) : null}
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} compact fontScale={fontScale} />
+        {/* Dedicated Corner-Curve-Safe Motivation / Daily Wish Slot (NEVER clipped or pushed out) */}
+        {(showTicker || showWishesLine) ? (
+          <FlexWidget
+            style={{
+              width: 'match_parent',
+              minHeight: wishSpec.minHeight,
+              flexShrink: wishSpec.flexShrink,
+              backgroundColor: palette.tickerBg,
+              borderRadius: wishSpec.borderRadius,
+              paddingHorizontal: wishSpec.padH,
+              paddingVertical: wishSpec.padV,
+              marginHorizontal: wishSpec.insetH,
+              borderWidth: 1,
+              borderColor: palette.border,
+              justifyContent: 'center',
+              marginBottom: 4,
+            }}
+          >
+            <TextWidget
+              text={medWishText}
+              maxLines={wishSpec.maxLines}
+              style={{
+                fontSize: 8.5 * fontScale,
+                fontWeight: 'bold',
+                color: palette.tickerText,
+              }}
+            />
+          </FlexWidget>
+        ) : null}
+
+        <FooterUtilityBar
+          palette={palette}
+          showAddBtn={showAddBtn}
+          showVoiceMic={showVoiceMic}
+          compact
+          fontScale={fontScale}
+        />
       </TexturedWidgetSurface>
     );
   }
@@ -951,7 +1110,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           )}
         </FlexWidget>
 
-        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} showVoiceMic={showVoiceMic} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
@@ -1025,19 +1184,19 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           <FlexWidget
             clickAction="TOGGLE_TIMER"
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
+              width: 46,
+              height: 46,
+              borderRadius: 23,
               backgroundColor: palette.accent,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }} />
+            <SvgWidget svg={buildPlayPauseSvg(isRunning, '#FFFFFF', 18)} style={{ width: 18, height: 18 }} />
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} showVoiceMic={showVoiceMic} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
@@ -1087,7 +1246,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
                   justifyContent: 'center',
                 }}
               >
-                <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 9.5, color: '#FFFFFF', fontWeight: 'bold' }} />
+                <SvgWidget svg={buildPlayPauseSvg(isRunning, '#FFFFFF', 11)} style={{ width: 11, height: 11 }} />
               </FlexWidget>
             </FlexWidget>
 
@@ -1142,7 +1301,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
           </FlexWidget>
         </FlexWidget>
 
-        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} fontScale={fontScale} />
+        <FooterUtilityBar palette={palette} showAddBtn={showAddBtn} showVoiceMic={showVoiceMic} fontScale={fontScale} />
       </TexturedWidgetSurface>
     );
   }
@@ -1158,8 +1317,9 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
     stroke: 5.5,
   });
 
-  const tickerText = resolveTickerLine(cfg);
-  const tickerReservedHeight = tickerMode === 'wrap' ? 30 : 21;
+  const spec4x3 = WIDGET_SIZE_SPECS['4x3'];
+  const tickerText = resolveTickerLine(cfg, snap);
+  const safePad4x3 = computeSafeCornerPadding(cornerRadius, Math.max(innerPad, spec4x3.padding));
 
   const headerSlot = (
     <FlexWidget
@@ -1198,39 +1358,50 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
         </FlexWidget>
       </FlexWidget>
 
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
         <FlexWidget
           clickAction="OPEN_URI"
           clickActionData={{ uri: 'amgfocusflow://screen/WidgetStudio' }}
           accessibilityLabel="Customize widget"
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
+            width: 24,
+            height: 24,
+            borderRadius: 12,
             backgroundColor: palette.cardBg,
             borderWidth: 1,
             borderColor: palette.border,
             alignItems: 'center',
             justifyContent: 'center',
-            marginRight: 5,
+            marginRight: 4,
           }}
         >
-          <TextWidget text="⚙" style={{ fontSize: 11, fontWeight: 'bold', color: palette.textMuted }} />
+          <SvgWidget svg={buildGearIconSvg(palette.textMuted, 12)} style={{ width: 12, height: 12 }} />
         </FlexWidget>
+
+        {showVoiceMic ? (
+          <VoiceMicButton
+            size={24}
+            iconSize={12}
+            bgColor={palette.cardBg}
+            iconColor={palette.accent}
+            borderColor={palette.border}
+            marginRight={4}
+          />
+        ) : null}
 
         <FlexWidget
           clickAction="TOGGLE_TIMER"
           style={{
-            width: 28,
-            height: 28,
-            borderRadius: 14,
+            width: 26,
+            height: 26,
+            borderRadius: 13,
             backgroundColor: palette.accent,
             alignItems: 'center',
             justifyContent: 'center',
-            marginRight: showAddBtn ? 5 : 0,
+            marginRight: showAddBtn ? 4 : 0,
           }}
         >
-          <TextWidget text={isRunning ? '❚❚' : '▶'} style={{ fontSize: 10, fontWeight: 'bold', color: '#FFFFFF' }} />
+          <SvgWidget svg={buildPlayPauseSvg(isRunning, '#FFFFFF', 10)} style={{ width: 10, height: 10 }} />
         </FlexWidget>
 
         {showAddBtn ? <FloatingAddPill accent={palette.accent} label="+ Add" compact fontScale={fontScale} /> : null}
@@ -1355,15 +1526,18 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
       </FlexWidget>
     ) : null;
 
-  const tickerSlot = showTicker ? (
+  const tickerSlot = (showTicker || showWishesLine) ? (
     <FlexWidget
       key="slot-ticker"
       style={{
         width: 'match_parent',
-        height: tickerReservedHeight,
+        minHeight: tickerMode === 'wrap' ? Math.max(28, spec4x3.wishBanner.minHeight) : spec4x3.wishBanner.minHeight,
+        flexShrink: spec4x3.wishBanner.flexShrink,
         backgroundColor: palette.tickerBg,
-        borderRadius: 999,
-        paddingHorizontal: 9,
+        borderRadius: spec4x3.wishBanner.borderRadius,
+        paddingHorizontal: spec4x3.wishBanner.padH,
+        paddingVertical: spec4x3.wishBanner.padV,
+        marginHorizontal: spec4x3.wishBanner.insetH,
         borderWidth: 1,
         borderColor: palette.border,
         alignItems: 'center',
@@ -1371,8 +1545,8 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
       }}
     >
       <TextWidget
-        text={`✨ ${tickerText}`}
-        maxLines={tickerMode === 'wrap' ? 2 : 1}
+        text={tickerText}
+        maxLines={spec4x3.wishBanner.maxLines}
         style={{
           fontSize: 8.5 * fontScale,
           fontWeight: 'bold',
@@ -1397,7 +1571,7 @@ export function FocusDashboardWidget({ snapshot, widgetWidth = 0, widgetHeight =
       widgetHeight={effH}
       borderRadius={cornerRadius}
       palette={palette}
-      padding={innerPad}
+      padding={safePad4x3}
       justifyContent="space-between"
     >
       {blockOrder.map((key) => slotMap[key] || null)}

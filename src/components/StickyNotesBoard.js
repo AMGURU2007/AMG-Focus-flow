@@ -15,13 +15,14 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import NeuCard from './NeuCard';
 import { setSetting } from '../db/database';
+import StickyStylePopup from '../features/stickyNotes/StickyStylePopup';
+import { STICKY_SIZE_PRESETS } from '../features/stickyNotes/stickySizePresets';
 import {
   STICKY_PAPER_COLORS,
   STICKY_PAPER_STYLES,
   getPaperColorMeta,
 } from '../widget/stickyPaperPresets';
 import {
-  STICKY_SIZE_PRESETS,
   pinAndroidWidget,
   refreshAllPinnedWidgetsFromDb,
 } from '../widget/widgetBridge';
@@ -54,6 +55,7 @@ function DraggableStickyNote({
   onUpdateNote,
   onDeleteNote,
   onMoveNote,
+  onOpenStylePopup,
   onDragStart,
   onDragEnd,
 }) {
@@ -65,19 +67,21 @@ function DraggableStickyNote({
   const restTilt = getNaturalTilt(note.id);
 
   // Controlled text state + debounced auto-save so edits never silently disappear
-  const [localText, setLocalText] = useState(String(note.content || ''));
+  const noteContentStr = String(note.content || '');
+  const [localText, setLocalText] = useState(noteContentStr);
+  const [prevPropContent, setPrevPropContent] = useState(noteContentStr);
+  if (noteContentStr !== prevPropContent) {
+    setPrevPropContent(noteContentStr);
+    setLocalText(noteContentStr);
+  }
   const saveTimerRef = useRef(null);
-
-  useEffect(() => {
-    setLocalText(String(note.content || ''));
-  }, [note.content]);
 
   const flushText = (val) => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (val !== String(note.content || '')) {
+    if (val !== noteContentStr) {
       onUpdateNote(note.id, { content: val });
     }
   };
@@ -96,50 +100,29 @@ function DraggableStickyNote({
     };
   }, []);
 
-  // Drag state (isDraggingRef prevents parent props effect from resetting `pan` mid-drag)
-  const pan = useRef(
-    new Animated.ValueXY({
-      x: Number(note.pos_x) || 0,
-      y: Number(note.pos_y) || 0,
-    })
-  ).current;
-  const liftScale = useRef(new Animated.Value(1)).current;
-  const lastPosRef = useRef({
-    x: Number(note.pos_x) || 0,
-    y: Number(note.pos_y) || 0,
-  });
-  const isDraggingRef = useRef(false);
+  // Drag state stored in state so render never reads ref.current
+  const baseX = Number(note.pos_x) || 0;
+  const baseY = Number(note.pos_y) || 0;
+  const [dragDelta, setDragDelta] = useState({ dx: 0, dy: 0 });
+  const [liftScale] = useState(() => new Animated.Value(1));
   const [dragging, setDragging] = useState(false);
 
   // Resize state (persisted in SQLite `width` & `height`)
-  const [cardWidth, setCardWidth] = useState(Number(note.width) || 0);
-  const [cardHeight, setCardHeight] = useState(Math.max(96, Number(note.height) || 116));
-  const sizeRef = useRef({
-    w: Number(note.width) || 280,
-    h: Math.max(96, Number(note.height) || 116),
-  });
-  const startSizeRef = useRef({ w: 280, h: 116 });
-  const isResizingRef = useRef(false);
+  const propWidth = Number(note.width) || 0;
+  const propHeight = Math.max(96, Number(note.height) || 116);
+  const [cardWidth, setCardWidth] = useState(propWidth);
+  const [cardHeight, setCardHeight] = useState(propHeight);
+  const [prevPropSize, setPrevPropSize] = useState({ w: propWidth, h: propHeight });
   const [resizing, setResizing] = useState(false);
 
-  useEffect(() => {
-    if (isDraggingRef.current) return;
-    const nx = Number(note.pos_x) || 0;
-    const ny = Number(note.pos_y) || 0;
-    if (nx !== lastPosRef.current.x || ny !== lastPosRef.current.y) {
-      lastPosRef.current = { x: nx, y: ny };
-      pan.setValue({ x: nx, y: ny });
-    }
-  }, [note.pos_x, note.pos_y]);
+  if (!resizing && (propWidth !== prevPropSize.w || propHeight !== prevPropSize.h)) {
+    setPrevPropSize({ w: propWidth, h: propHeight });
+    setCardWidth(propWidth);
+    setCardHeight(propHeight);
+  }
 
-  useEffect(() => {
-    if (isResizingRef.current) return;
-    const nw = Number(note.width) || 0;
-    const nh = Math.max(96, Number(note.height) || 116);
-    setCardWidth(nw);
-    setCardHeight(nh);
-    sizeRef.current = { w: nw > 0 ? nw : 280, h: nh };
-  }, [note.width, note.height]);
+  const startW = cardWidth > 0 ? cardWidth : 280;
+  const startH = cardHeight;
 
   const dragResponder = useMemo(
     () =>
@@ -148,7 +131,6 @@ function DraggableStickyNote({
         onMoveShouldSetPanResponder: (_, gs) =>
           Math.abs(gs.dx) > 3 || Math.abs(gs.dy) > 3,
         onPanResponderGrant: () => {
-          isDraggingRef.current = true;
           setDragging(true);
           fireHaptic('Light');
           Animated.spring(liftScale, {
@@ -157,19 +139,14 @@ function DraggableStickyNote({
             speed: 24,
           }).start();
           onDragStart?.();
-          pan.setOffset({ x: lastPosRef.current.x, y: lastPosRef.current.y });
-          pan.setValue({ x: 0, y: 0 });
         },
-        onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
-          useNativeDriver: false,
-        }),
+        onPanResponderMove: (_, gs) => {
+          setDragDelta({ dx: gs.dx, dy: gs.dy });
+        },
         onPanResponderRelease: (_, gs) => {
-          pan.flattenOffset();
-          const finalX = Math.max(-16, Math.min(180, Math.round(lastPosRef.current.x + gs.dx)));
-          const finalY = Math.max(-80, Math.min(260, Math.round(lastPosRef.current.y + gs.dy)));
-          lastPosRef.current = { x: finalX, y: finalY };
-          pan.setValue({ x: finalX, y: finalY });
-          isDraggingRef.current = false;
+          const finalX = Math.max(-16, Math.min(180, Math.round(baseX + gs.dx)));
+          const finalY = Math.max(-80, Math.min(260, Math.round(baseY + gs.dy)));
+          setDragDelta({ dx: 0, dy: 0 });
           setDragging(false);
           fireHaptic('Light');
           Animated.spring(liftScale, {
@@ -182,14 +159,13 @@ function DraggableStickyNote({
           onUpdateNote(note.id, { pos_x: finalX, pos_y: finalY });
         },
         onPanResponderTerminate: () => {
-          pan.flattenOffset();
-          isDraggingRef.current = false;
+          setDragDelta({ dx: 0, dy: 0 });
           setDragging(false);
           Animated.spring(liftScale, { toValue: 1, useNativeDriver: false }).start();
           onDragEnd?.();
         },
       }),
-    [note.id, onUpdateNote, onDragStart, onDragEnd, liftScale]
+    [note.id, baseX, baseY, onUpdateNote, onDragStart, onDragEnd, liftScale]
   );
 
   const resizeResponder = useMemo(
@@ -198,33 +174,30 @@ function DraggableStickyNote({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
-          isResizingRef.current = true;
           setResizing(true);
           fireHaptic('Light');
-          startSizeRef.current = { ...sizeRef.current };
           onDragStart?.();
         },
         onPanResponderMove: (_, gs) => {
-          const nw = Math.max(160, Math.min(340, Math.round(startSizeRef.current.w + gs.dx)));
-          const nh = Math.max(96, Math.min(280, Math.round(startSizeRef.current.h + gs.dy)));
-          sizeRef.current = { w: nw, h: nh };
+          const nw = Math.max(160, Math.min(340, Math.round(startW + gs.dx)));
+          const nh = Math.max(96, Math.min(280, Math.round(startH + gs.dy)));
           setCardWidth(nw);
           setCardHeight(nh);
         },
-        onPanResponderRelease: () => {
-          isResizingRef.current = false;
+        onPanResponderRelease: (_, gs) => {
+          const nw = Math.max(160, Math.min(340, Math.round(startW + gs.dx)));
+          const nh = Math.max(96, Math.min(280, Math.round(startH + gs.dy)));
           setResizing(false);
           fireHaptic('Medium');
           onDragEnd?.();
-          onUpdateNote(note.id, { width: sizeRef.current.w, height: sizeRef.current.h });
+          onUpdateNote(note.id, { width: nw, height: nh });
         },
         onPanResponderTerminate: () => {
-          isResizingRef.current = false;
           setResizing(false);
           onDragEnd?.();
         },
       }),
-    [note.id, onUpdateNote, onDragStart, onDragEnd]
+    [note.id, startW, startH, onUpdateNote, onDragStart, onDragEnd]
   );
 
   const cycleColor = () => {
@@ -270,8 +243,8 @@ function DraggableStickyNote({
           shadowOffset: { width: 0, height: dragging || resizing ? 10 : 5 },
           elevation: dragging || resizing ? 14 : 5,
           transform: [
-            { translateX: pan.x },
-            { translateY: pan.y },
+            { translateX: baseX + dragDelta.dx },
+            { translateY: baseY + dragDelta.dy },
             { scale: liftScale },
             { rotate: dragging ? '-2.2deg' : restTilt },
           ],
@@ -342,6 +315,13 @@ function DraggableStickyNote({
 
           <TouchableOpacity onPress={cycleColor} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
             <Ionicons name="color-palette-outline" size={15} color={ink} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => onOpenStylePopup?.(note)}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <Ionicons name="options-outline" size={15} color={ink} />
           </TouchableOpacity>
 
           <View {...dragResponder.panHandlers} style={styles.dragHandle}>
@@ -498,6 +478,13 @@ export default function StickyNotesBoard({
   const [selectedStyle, setSelectedStyle] = useState('curled');
   const [selectedSizePreset, setSelectedSizePreset] = useState('small_2x2');
   const [isTearing, setIsTearing] = useState(false);
+  const [stylePopupNote, setStylePopupNote] = useState(null);
+  const [popupStyle, setPopupStyle] = useState({
+    sizePreset: 'small_2x2',
+    paperStyle: 'executive',
+    roundness: 'rounded',
+    color: STICKY_PAPER_COLORS[0].hex,
+  });
 
   const activeSizeMeta =
     STICKY_SIZE_PRESETS.find((s) => s.id === selectedSizePreset) || STICKY_SIZE_PRESETS[0];
@@ -538,10 +525,10 @@ export default function StickyNotesBoard({
   };
 
   const activeMeta = getPaperColorMeta(selectedColor);
-  const peelY = useRef(new Animated.Value(0)).current;
-  const peelRot = useRef(new Animated.Value(0)).current;
-  const peelScale = useRef(new Animated.Value(1)).current;
-  const peelOpacity = useRef(new Animated.Value(1)).current;
+  const [peelY] = useState(() => new Animated.Value(0));
+  const [peelRot] = useState(() => new Animated.Value(0));
+  const [peelScale] = useState(() => new Animated.Value(1));
+  const [peelOpacity] = useState(() => new Animated.Value(1));
 
   const hasDraggedNotes = notes.some(
     (n) => Math.abs(Number(n.pos_x) || 0) > 2 || Math.abs(Number(n.pos_y) || 0) > 2 || Number(n.width) > 0
@@ -633,7 +620,7 @@ export default function StickyNotesBoard({
           if (gs.dy > 24) triggerTearOff();
         },
       }),
-    [selectedColor, selectedStyle, isTearing]
+    [selectedColor, selectedStyle, isTearing] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const moveNote = (idx, dir) => {
@@ -883,12 +870,74 @@ export default function StickyNotesBoard({
               onUpdateNote={onUpdateNote}
               onDeleteNote={onDeleteNote}
               onMoveNote={moveNote}
+              onOpenStylePopup={(target) => {
+                setStylePopupNote(target);
+                setPopupStyle({
+                  sizePreset: target.size_preset || 'small_2x2',
+                  paperStyle: target.paper_style || 'executive',
+                  roundness: 'rounded',
+                  color: target.color || STICKY_PAPER_COLORS[0].hex,
+                  fontSize: target.font_size || 'medium',
+                  width: target.width || 0,
+                  height: target.height || 124,
+                });
+              }}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
             />
           ))}
         </View>
       )}
+
+      <StickyStylePopup
+        visible={Boolean(stylePopupNote)}
+        onClose={() => setStylePopupNote(null)}
+        styleValue={popupStyle}
+        onChangeStyle={setPopupStyle}
+        onPinToHome={async () => {
+          const target = stylePopupNote;
+          setStylePopupNote(null);
+          if (target) {
+            await onUpdateNote(target.id, {
+              color: popupStyle.color,
+              paper_style: popupStyle.paperStyle,
+              size_preset: popupStyle.sizePreset,
+              font_size: popupStyle.size || popupStyle.fontSize || 'medium',
+              width: popupStyle.width,
+              height: popupStyle.height,
+              is_pinned: 1,
+            });
+            await setSetting('pending_pin_sticky_note_id', String(target.id));
+            await setSetting('sticky_widget_style_json', JSON.stringify(popupStyle));
+            await refreshAllPinnedWidgetsFromDb();
+            const res = await pinAndroidWidget('StickyNoteWidget');
+            if (!res.pinned) {
+              Alert.alert(
+                'Ready to Pin Note',
+                "Long-press your phone's home screen → Widgets → AMG Focus Flow → 2×2 Sticky Note."
+              );
+            }
+          }
+        }}
+        onDone={async () => {
+          const target = stylePopupNote;
+          setStylePopupNote(null);
+          if (target) {
+            await onUpdateNote(target.id, {
+              color: popupStyle.color,
+              paper_style: popupStyle.paperStyle,
+              size_preset: popupStyle.sizePreset,
+              font_size: popupStyle.size || popupStyle.fontSize || 'medium',
+              width: popupStyle.width,
+              height: popupStyle.height,
+            });
+            await setSetting('sticky_widget_style_json', JSON.stringify(popupStyle));
+            await refreshAllPinnedWidgetsFromDb();
+          }
+        }}
+        theme={theme}
+        accent={theme.accent}
+      />
     </NeuCard>
   );
 }

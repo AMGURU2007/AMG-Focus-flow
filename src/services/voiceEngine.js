@@ -16,6 +16,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as KeepAwake from 'expo-keep-awake';
 import { normalizeCloudConfig } from '../config/cloudConfig';
+import { processVoiceTranscript } from '../features/voice/intentParser';
 import { extractKeyHints } from './hintExtractor';
 import { disableVoiceMicRouting, enableVoiceMicRouting } from './usageStatsService';
 
@@ -70,7 +71,6 @@ export function getSpeechRecognitionModule() {
 
   try {
     // Only require the JS wrapper after confirming the native module is present
-    // eslint-disable-next-line global-require
     const pkg = require('expo-speech-recognition');
     cachedSpeechModule = pkg?.ExpoSpeechRecognitionModule || optionalNative;
   } catch {
@@ -157,13 +157,50 @@ export function formatSpokenChunk(chunkText = '', mode = 'FULL') {
 }
 
 /**
- * Commits a finalized speech phrase into `committedText`.
+ * Commits a finalized speech phrase into `committedText` using Tier 1 voiceCleaner + intentParser.
+ * Emits `voice.clean` to devBus when enabled.
  */
 export function commitFinalChunk(committedText = '', finalTranscript = '', mode = 'FULL') {
-  const formatted = formatSpokenChunk(finalTranscript, mode);
+  const rawChunk = String(finalTranscript || '').trim();
+  if (!rawChunk) return String(committedText || '');
+  const parsed = processVoiceTranscript(rawChunk);
+  const formatted = formatSpokenChunk(parsed.cleaned || rawChunk, mode);
   if (!formatted) return String(committedText || '');
   const base = String(committedText || '').replace(/\s+$/g, '');
   return base ? `${base}\n${formatted}` : formatted;
+}
+
+/**
+ * Commits a finalized speech chunk while preserving both raw_text and cleaned_text + parsed intent.
+ */
+export function commitFinalChunkDetailed(
+  prevRaw = '',
+  prevCleaned = '',
+  finalTranscript = '',
+  mode = 'FULL'
+) {
+  const rawChunk = String(finalTranscript || '').trim();
+  if (!rawChunk) {
+    return {
+      rawText: String(prevRaw || ''),
+      cleanedText: String(prevCleaned || ''),
+      intent: 'Voice Note',
+      dueDate: null,
+      dueTime: null,
+    };
+  }
+  const parsed = processVoiceTranscript(rawChunk);
+  const rawFormatted = formatSpokenChunk(rawChunk, mode);
+  const cleanFormatted = formatSpokenChunk(parsed.cleaned || rawChunk, mode);
+  const baseRaw = String(prevRaw || '').replace(/\s+$/g, '');
+  const baseClean = String(prevCleaned || '').replace(/\s+$/g, '');
+  return {
+    rawText: baseRaw ? `${baseRaw}\n${rawFormatted}` : rawFormatted,
+    cleanedText: baseClean ? `${baseClean}\n${cleanFormatted}` : cleanFormatted,
+    intent: parsed.intent,
+    dueDate: parsed.dueDate,
+    dueTime: parsed.dueTime,
+  };
 }
 
 /**

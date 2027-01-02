@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import NeuButton from '../components/NeuButton';
 import NeuCard from '../components/NeuCard';
@@ -19,6 +19,8 @@ import SmartStarterStrip, {
   buildSmartFallbackTitle,
 } from '../components/SmartStarterStrip';
 import { useApp } from '../context/AppContext';
+import StickyStylePopup from '../features/stickyNotes/StickyStylePopup';
+import { STICKY_SIZE_PRESETS } from '../features/stickyNotes/stickySizePresets';
 import {
   STICKY_FONT_SIZES,
   STICKY_FONT_STYLES,
@@ -28,7 +30,6 @@ import {
   getPaperFontScale,
 } from '../widget/stickyPaperPresets';
 import {
-  STICKY_SIZE_PRESETS,
   pinAndroidWidget,
   refreshAllPinnedWidgetsFromDb,
 } from '../widget/widgetBridge';
@@ -136,6 +137,13 @@ export default function StickyNotesScreen({ navigation }) {
   const [fontSize, setFontSize] = useState('medium');
   const [fontStyle, setFontStyle] = useState('clean');
   const [toastMsg, setToastMsg] = useState('');
+  const [stylePopupNote, setStylePopupNote] = useState(null);
+  const [popupStyle, setPopupStyle] = useState({
+    sizePreset: 'small_2x2',
+    paperStyle: 'executive',
+    roundness: 'rounded',
+    color: STICKY_PAPER_COLORS[0].hex,
+  });
   const inputRef = useRef(null);
 
   const colorMeta = getPaperColorMeta(color);
@@ -517,6 +525,22 @@ export default function StickyNotesScreen({ navigation }) {
                       {STICKY_PAPER_STYLES.find((p) => p.id === nStyle)?.short?.toUpperCase() || 'EXECUTIVE'} · {meta.name.toUpperCase()}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setStylePopupNote(note);
+                          setPopupStyle({
+                            sizePreset: note.size_preset || 'small_2x2',
+                            paperStyle: nStyle,
+                            roundness: 'rounded',
+                            color: note.color || meta.hex,
+                            fontSize: note.font_size || 'medium',
+                            width: note.width || 0,
+                            height: note.height || 124,
+                          });
+                        }}
+                      >
+                        <Ionicons name="options-outline" size={16} color={isDarkNote ? '#F8FAFC' : meta.ink} />
+                      </TouchableOpacity>
                       <TouchableOpacity onPress={() => handleStartEdit(note)}>
                         <Ionicons name="create-outline" size={16} color={isDarkNote ? '#F8FAFC' : meta.ink} />
                       </TouchableOpacity>
@@ -561,6 +585,54 @@ export default function StickyNotesScreen({ navigation }) {
           </View>
         )}
       </ScrollView>
+
+      <StickyStylePopup
+        visible={Boolean(stylePopupNote)}
+        onClose={() => setStylePopupNote(null)}
+        styleValue={popupStyle}
+        onChangeStyle={setPopupStyle}
+        onPinToHome={async () => {
+          const target = stylePopupNote;
+          setStylePopupNote(null);
+          if (target) {
+            await editStickyNoteItem(target.id, {
+              color: popupStyle.color,
+              paper_style: popupStyle.paperStyle,
+              size_preset: popupStyle.sizePreset,
+              font_size: popupStyle.size || popupStyle.fontSize || 'medium',
+              width: popupStyle.width,
+              height: popupStyle.height,
+            });
+            await saveSettingValue(
+              'sticky_widget_style_json',
+              JSON.stringify(popupStyle)
+            );
+            await handlePinNoteToHome(target);
+          }
+        }}
+        onDone={async () => {
+          const target = stylePopupNote;
+          setStylePopupNote(null);
+          if (target) {
+            await editStickyNoteItem(target.id, {
+              color: popupStyle.color,
+              paper_style: popupStyle.paperStyle,
+              size_preset: popupStyle.sizePreset,
+              font_size: popupStyle.size || popupStyle.fontSize || 'medium',
+              width: popupStyle.width,
+              height: popupStyle.height,
+            });
+            await saveSettingValue(
+              'sticky_widget_style_json',
+              JSON.stringify(popupStyle)
+            );
+            await refreshAllPinnedWidgetsFromDb();
+            showToast('Sticky note style updated!');
+          }
+        }}
+        theme={theme}
+        accent={theme.accent}
+      />
     </SafeAreaView>
   );
 }

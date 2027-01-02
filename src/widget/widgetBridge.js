@@ -30,7 +30,9 @@ import {
   computeSevenDayGrowthSeries,
   getSmileyWidgetState,
 } from '../services/widgetBlocksService';
+import { getDailyWish } from '../utils/wishesEngine';
 import { buildTheme } from '../theme/tokens';
+import { devBus } from '../dev/devBus';
 
 export const FOCUS_WIDGET_NAMES = [
   'FocusWidgetPill',
@@ -317,9 +319,12 @@ export const DEFAULT_WIDGET_CONFIG = {
   showScreenTime: false,
   showStreak: true,
   showAddBtn: true,
+  showVoiceMic: true,
   showStickyBtn: true,
   showTicker: true,
-  tickerMode: 'single', // 'single' | 'wrap' | 'daily_quote'
+  showWishes: true,
+  showStickyNote: false,
+  tickerMode: 'single', // 'single' | 'wrap' | 'daily_quote' | 'daily_wish'
   tickerText: 'Focus deeply today • Small wins build mastery • Keep your streak glowing',
   colorPattern: 'solid',
   customWidthPct: 100,
@@ -424,6 +429,9 @@ export function buildWidgetSnapshot({
   bgPhotoUri = '',
   bgOverlayMode = 'dark',
   bgOverlayOpacity = 0.52,
+  dailyWish = null,
+  showWishes = true,
+  audienceMode = 'hybrid',
 }) {
   const validIds = WIDGET_TEMPLATES.map((t) => t.id);
   const safeTemplate = validIds.includes(templateId) ? templateId : 'classic';
@@ -490,6 +498,11 @@ export function buildWidgetSnapshot({
     bgPhotoUri: String(bgPhotoUri || ''),
     bgOverlayMode: bgOverlayMode === 'light' ? 'light' : 'dark',
     bgOverlayOpacity: Math.max(0.2, Math.min(0.85, Number(bgOverlayOpacity) || 0.52)),
+    dailyWish:
+      dailyWish ||
+      getDailyWish(new Date(), {}),
+    showWishes: showWishes !== false && mergedCfg.showWishes !== false,
+    audienceMode: String(audienceMode || 'hybrid'),
     smileyState: smileyState || { mood: resolvedMood, eyeDir: 'right', heartUntilTs: 0 },
     leisureUsedMin: todayLeisureMinutes,
     leisureCapMin: leisureCapMinutes,
@@ -619,6 +632,7 @@ export async function syncStickyNoteWidget(stickyNotes = [], theme = null, stick
  * `FocusWidgetPill`, `FocusWidgetCompact`, `FocusWidgetFull`, and `StickyNoteWidget`.
  */
 export async function refreshAllPinnedWidgetsFromDb() {
+  devBus.emit('widget.refresh', { names: ALL_REGISTERED_WIDGET_NAMES, reason: 'db' });
   try {
     await initDatabase();
     const [settings, tracks, tasks, reminders, workLogs, activeTimer, stickyNotes, smileyState, exams] =
@@ -699,6 +713,15 @@ export async function refreshAllPinnedWidgetsFromDb() {
         bgPhotoUri: settings.widget_bg_photo_uri || '',
         bgOverlayMode: settings.widget_bg_overlay_mode || 'dark',
         bgOverlayOpacity: Number(settings.widget_bg_overlay_opacity || 0.52),
+        showWishes: settings.show_wishes !== 'false',
+        audienceMode: settings.audience_mode || 'hybrid',
+        dailyWish: getDailyWish(now, {
+          country: settings.user_country || 'India',
+          state: settings.user_state || 'Tamil Nadu',
+          birthdayMMDD: settings.user_birthday_mmdd || '',
+          anniversaryMMDD: settings.user_anniversary_mmdd || '',
+          userName: settings.user_name || '',
+        }),
       }),
       syncStickyNoteWidget(stickyNotes, theme, stickyStyle),
     ]);

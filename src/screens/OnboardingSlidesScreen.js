@@ -13,6 +13,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 
+import ModeSwitcher from '../features/audienceMode/ModeSwitcher';
+import { resolveAudienceMode } from '../features/audienceMode/audienceMode';
 import { useApp } from '../context/AppContext';
 import { requestNotificationPermissions } from '../services/notificationService';
 import { COLOR_THEMES, getContrastTextColor, hexToRgba } from '../theme/tokens';
@@ -45,7 +47,7 @@ const SLIDES = [
 ];
 
 function MiniVoiceBars({ color }) {
-  const anims = useRef([0.35, 0.8, 1, 0.65, 0.4].map((v) => new Animated.Value(v))).current;
+  const [anims] = useState(() => [0.35, 0.8, 1, 0.65, 0.4].map((v) => new Animated.Value(v)));
 
   useEffect(() => {
     const loops = anims.map((a, idx) =>
@@ -86,9 +88,9 @@ function MiniVoiceBars({ color }) {
 }
 
 function SlidePhoneMockup({ slideKey, isActive, theme, notifOn, onToggleNotif }) {
-  const card1 = useRef(new Animated.Value(0)).current;
-  const card2 = useRef(new Animated.Value(0)).current;
-  const card3 = useRef(new Animated.Value(0)).current;
+  const [card1] = useState(() => new Animated.Value(0));
+  const [card2] = useState(() => new Animated.Value(0));
+  const [card3] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!isActive) return;
@@ -420,7 +422,13 @@ export default function OnboardingSlidesScreen({ onComplete }) {
     themeModeSetting,
     effectiveBaseMode,
     applyAppearanceSettings,
+    settings,
+    saveSettingValue,
   } = useApp();
+
+  const [selectedAudience, setSelectedAudience] = useState(() =>
+    resolveAudienceMode(settings)
+  );
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [notifTogglePreview, setNotifTogglePreview] = useState(true);
@@ -536,6 +544,33 @@ export default function OnboardingSlidesScreen({ onComplete }) {
               );
             })}
           </View>
+        </View>
+      ) : null}
+
+      {/* 1-tap Audience Mode Selector on Slide 1 (Student | Working Pro | Hybrid) */}
+      {item.key === 'focus' ? (
+        <View
+          style={[
+            styles.pickerCard,
+            {
+              backgroundColor: theme.surfaceElevated,
+              borderColor: theme.accentBorder,
+            },
+          ]}
+        >
+          <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.textMuted, marginBottom: 8, textTransform: 'uppercase' }}>
+            Choose Your Mode
+          </Text>
+          <ModeSwitcher
+            value={selectedAudience}
+            theme={theme}
+            foregroundOnAccent={fgOnAccent}
+            onSelect={(nextAudience, nextCockpit) => {
+              setSelectedAudience(nextAudience);
+              saveSettingValue('audience_mode', nextAudience);
+              saveSettingValue('cockpit_mode', nextCockpit);
+            }}
+          />
         </View>
       ) : null}
 

@@ -13,6 +13,7 @@
  */
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
+import { devBus } from '../dev/devBus';
 import {
   CLOUD_MODES,
   DEFAULT_CLOUD_CONFIG,
@@ -701,6 +702,7 @@ export async function syncNow(overrideConfig = null) {
   }
 
   syncInFlight = true;
+  devBus.emit('sync.status', { state: 'start', pending: counts });
   try {
     const online = await checkDeviceOnline(config.endpointUrl);
     if (!online) {
@@ -742,6 +744,7 @@ export async function syncNow(overrideConfig = null) {
     const syncTs = Date.now();
     await setSetting('cloud_last_sync_ts', String(syncTs));
     const nextCounts = await getPendingSyncCounts();
+    devBus.emit('sync.status', { state: 'ok', pending: nextCounts });
 
     return {
       ok: true,
@@ -755,6 +758,7 @@ export async function syncNow(overrideConfig = null) {
       ...nextCounts,
     };
   } catch (err) {
+    devBus.emit('sync.status', { state: 'fail', pending: counts, error: err?.message });
     return {
       ok: false,
       offline: false,

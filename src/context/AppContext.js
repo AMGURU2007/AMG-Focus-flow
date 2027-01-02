@@ -82,6 +82,7 @@ import {
   ensureLearningNudgeCategory,
   ensureLearningNudgeChannel,
   ensureNightReflectionCategory,
+  requestNotificationPermissions,
   scheduleReminderNotification,
   scheduleSingleRoutineStartNotification,
   scheduleSmartPreAlerts,
@@ -115,7 +116,8 @@ import {
 } from '../services/usageStatsService';
 import { deleteRegisteredUser, getDeviceMetadata, registerOrUpdateCurrentUser } from '../services/userRegistryService';
 import { buildTheme } from '../theme/tokens';
-import { pickPinnedStickyNote, syncStickyNoteWidget, syncWidgetSnapshot } from '../widget/widgetBridge';
+import { resolveAudienceMode } from '../features/audienceMode/audienceMode';
+import { pickPinnedStickyNote, refreshAllPinnedWidgetsFromDb, syncStickyNoteWidget, syncWidgetSnapshot } from '../widget/widgetBridge';
 
 const AppContext = createContext(null);
 const TimerTickContext = createContext(0);
@@ -156,6 +158,10 @@ export function AppProvider({ children }) {
     color_theme: 'coral',
     custom_accent_hex: '#FF5A36',
     cockpit_mode: 'internship',
+    audience_mode: '',
+    work_hours_boundary_enabled: 'false',
+    work_hours_start: '09:00',
+    work_hours_end: '18:00',
     water_goal_glasses: '8',
     water_today_date: '',
     water_today_glasses: '0',
@@ -370,7 +376,10 @@ export function AppProvider({ children }) {
   }, [loadAllFromDb]);
 
   useEffect(() => {
-    boot();
+    const id = setTimeout(() => {
+      boot();
+    }, 0);
+    return () => clearTimeout(id);
   }, [boot]);
 
   const hasProfile = useMemo(
@@ -415,11 +424,14 @@ export function AppProvider({ children }) {
 
   // Request core permissions cleanly once after onboarding completes (zero silent failures)
   useEffect(() => {
-    if (!isReady || needsSignIn || !hasCompletedOnboarding) return;
-    if (settings.has_requested_initial_perms === '1') return;
+    if (!isReady || needsSignIn || !hasCompletedOnboarding) return undefined;
+    if (settings.has_requested_initial_perms === '1') return undefined;
     setSetting('has_requested_initial_perms', '1').catch(() => {});
-    setSettings((prev) => ({ ...prev, has_requested_initial_perms: '1' }));
+    const id = setTimeout(() => {
+      setSettings((prev) => ({ ...prev, has_requested_initial_perms: '1' }));
+    }, 0);
     requestNotificationPermissions().catch(() => {});
+    return () => clearTimeout(id);
   }, [isReady, needsSignIn, hasCompletedOnboarding, settings.has_requested_initial_perms]);
 
   useEffect(() => {
@@ -436,17 +448,20 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!activeTimer) {
-      setElapsedSeconds(0);
-      return undefined;
+      const resetId = setTimeout(() => setElapsedSeconds(0), 0);
+      return () => clearTimeout(resetId);
     }
     const update = () => {
       setElapsedSeconds(
         Math.max(0, Math.floor((Date.now() - Number(activeTimer.start_ts)) / 1000))
       );
     };
-    update();
+    const initId = setTimeout(update, 0);
     const id = setInterval(update, 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
   }, [activeTimer]);
 
   useEffect(() => {
@@ -656,10 +671,14 @@ export function AppProvider({ children }) {
     const handleUrl = async (url) => {
       const raw = String(url || '').trim();
       if (!raw || raw.length > 256 || !/^amgfocusflow:\/\//i.test(raw)) return;
-      const qMatch = raw.match(/^amgfocusflow:\/\/quick\/(menu|task|todo|reminder|sticky)(?:[/?#]|$)/i);
+      const qMatch = raw.match(/^amgfocusflow:\/\/quick\/(menu|task|todo|reminder|sticky|voice|mic)(?:[/?#]|$)/i);
       if (qMatch) {
         const matched = qMatch[1].toLowerCase();
-        setQuickAddMode(matched === 'menu' || matched === 'task' ? 'todo' : matched);
+        if (matched === 'voice' || matched === 'mic') {
+          setQuickAddMode('voice');
+        } else {
+          setQuickAddMode(matched === 'menu' || matched === 'task' ? 'todo' : matched);
+        }
         return;
       }
       if (/^amgfocusflow:\/\/sticky-note\/new(?:[/?#]|$)/i.test(raw)) {
@@ -705,7 +724,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const openQuickAdd = useCallback((mode = 'todo') => {
-    const allowed = ['todo', 'reminder', 'sticky'];
+    const allowed = ['todo', 'reminder', 'sticky', 'voice'];
     const safe = allowed.includes(mode) ? mode : 'todo';
     setQuickAddMode(safe);
   }, []);
@@ -906,6 +925,7 @@ export function AppProvider({ children }) {
     await deleteStickyNote(id);
     const next = await getStickyNotes();
     setStickyNotes(next);
+    refreshAllPinnedWidgetsFromDb().catch(() => {});
   }, []);
 
   const addVoiceNotePage = useCallback(async (payload = {}) => {
@@ -1172,7 +1192,9 @@ export function AppProvider({ children }) {
     [tasks, activeWindowTasks, todayStr, tracks, theme.accent, activeTimer]
   );
 
-  startSprintRef.current = startTaskFocusSprint;
+  useEffect(() => {
+    startSprintRef.current = startTaskFocusSprint;
+  }, [startTaskFocusSprint]);
 
   const topLeftoverTask = useMemo(() => {
     return (
@@ -1250,9 +1272,11 @@ export function AppProvider({ children }) {
 
   // Notification action listener (Snooze +15m, Learning Nudge Start Now / +5 min)
   const snoozeRef = useRef(snoozeSmartReminder);
-  snoozeRef.current = snoozeSmartReminder;
   const snoozeAppNudgeRef = useRef(snoozeAppTimerNudge);
-  snoozeAppNudgeRef.current = snoozeAppTimerNudge;
+  useEffect(() => {
+    snoozeRef.current = snoozeSmartReminder;
+    snoozeAppNudgeRef.current = snoozeAppTimerNudge;
+  }, [snoozeSmartReminder, snoozeAppTimerNudge]);
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const actionId = response?.actionIdentifier;
@@ -1982,6 +2006,7 @@ export function AppProvider({ children }) {
     toggleTaskMitItem,
     saveSprintRecallNote,
     cockpitMode: settings.cockpit_mode || 'internship',
+    audienceMode: resolveAudienceMode(settings),
     companionId: settings.companion_id || 'study_book',
   };
 

@@ -41,12 +41,13 @@ import {
 } from '../services/usageStatsService';
 import {
   VOICE_LANGUAGE_MODES,
-  commitFinalChunk,
+  commitFinalChunkDetailed,
   createVoiceSessionController,
   isNativeSpeechAvailable,
   mergeCommittedAndInterim,
   requestSpeechPermissions,
 } from '../services/voiceEngine';
+import { processVoiceTranscript } from '../features/voice/intentParser';
 import { buildTheme } from '../theme/tokens';
 import {
   STICKY_PAPER_COLORS,
@@ -87,6 +88,13 @@ function normalizeOverlayMode(rawMode = 'task') {
   return 'task';
 }
 
+function intentToTarget(intent) {
+  if (intent === 'Reminder') return 'reminder';
+  if (intent === 'Action Item') return 'action';
+  if (intent === 'Task') return 'task';
+  return 'note';
+}
+
 function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = true }) {
   const [mode, setMode] = useState(() => normalizeOverlayMode(initialMode));
   const [dropdownOpen, setDropdownOpen] = useState(Boolean(initialOpenDropdown));
@@ -107,9 +115,16 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
   const [stickyColor, setStickyColor] = useState(STICKY_PAPER_COLORS[0].hex);
   const [paperStyle, setPaperStyle] = useState('curled');
 
-  // Voice Note state (Any-Language Auto-Detect default)
+  // Voice Note state (Any-Language Auto-Detect default) + Save Target + Tier 1 Cleaner
   const controllerRef = useRef(null);
   const committedRef = useRef('');
+  const rawCommittedRef = useRef('');
+  const voiceTargetManualRef = useRef(false);
+  const [voiceTarget, setVoiceTarget] = useState('note'); // 'task' | 'action' | 'reminder' | 'note'
+  const [rawVoiceText, setRawVoiceText] = useState('');
+  const [cleanedVoiceText, setCleanedVoiceText] = useState('');
+  const [detectedIntent, setDetectedIntent] = useState('');
+  const [showOriginal, setShowOriginal] = useState(false);
   const [voiceLang, setVoiceLang] = useState('auto');
   const [detectedLang, setDetectedLang] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -162,8 +177,10 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
 
   useEffect(() => {
     if (mode !== 'voice') {
-      stopVoiceSession();
-      return undefined;
+      const id = setTimeout(() => {
+        stopVoiceSession();
+      }, 0);
+      return () => clearTimeout(id);
     }
     let cancelled = false;
     let detach = () => {};
@@ -197,8 +214,21 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
         },
         onFinal: (chunk) => {
           if (cancelled) return;
-          committedRef.current = commitFinalChunk(committedRef.current, chunk, 'FULL');
-          setText(committedRef.current);
+          const detailed = commitFinalChunkDetailed(
+            rawCommittedRef.current,
+            committedRef.current,
+            chunk,
+            'FULL'
+          );
+          rawCommittedRef.current = detailed.rawText;
+          committedRef.current = detailed.cleanedText;
+          setRawVoiceText(detailed.rawText);
+          setCleanedVoiceText(detailed.cleanedText);
+          setText(detailed.cleanedText);
+          setDetectedIntent(detailed.intent);
+          if (!voiceTargetManualRef.current) {
+            setVoiceTarget(intentToTarget(detailed.intent));
+          }
           setInterimText('');
         },
         onError: (msg) => {
@@ -213,7 +243,7 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
       detach?.();
       stopVoiceSession();
     };
-  }, [mode]);
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSwitchVoiceLang = async (nextLang) => {
     setVoiceLang(nextLang);
@@ -322,11 +352,89 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
         });
       } else if (mode === 'voice') {
         await stopVoiceSession();
-        await createVoiceNote({
-          title: finalText.slice(0, 32) || 'Untitled',
-          content: finalText,
-          mode: 'FULL',
-        });
+        const rawCandidate = mergeCommittedAndInterim(
+          rawVoiceText || text,
+          interimText
+        ).trim();
+        const parsed = rawCandidate
+          ? processVoiceTranscript(rawCandidate, { now })
+          : { raw: finalText, cleaned: finalText, intent: 'Voice Note', dueDate: null, dueTime: null };
+        const rawFinal = parsed.raw || finalText;
+        const cleanedFinal = parsed.cleaned || finalText;
+        const activeText = showOriginal ? rawFinal : cleanedFinal;
+        const saveDate = parsed.dueDate || todayStr;
+
+        if (voiceTarget === 'reminder') {
+          const targetTime = parsed.dueTime || addMinutesToHHMM(nowHHMM, reminderOffset);
+          const remId = await createReminder({
+            title: activeText,
+            reminder_date: saveDate,
+            reminder_time: targetTime,
+            reminder_type: 'REMINDER',
+            pre_alert_minutes: 0,
+            repeat_daily: 0,
+          });
+          await scheduleReminderNotification({
+            id: remId,
+            title: activeText,
+            reminder_date: saveDate,
+            reminder_time: targetTime,
+            reminder_type: 'REMINDER',
+            pre_alert_minutes: 0,
+            repeat_daily: 0,
+          }).catch(() => {});
+        } else if (voiceTarget === 'task' || voiceTarget === 'action') {
+          const tracks = await getTracks(false);
+          let trackId = tracks[0]?.id || null;
+          if (!trackId) {
+            trackId = await createTrack({
+              name: 'General',
+              color_hex: theme.accent || '#FF5A36',
+              icon_name: 'rocket-outline',
+              goal_type: 'GOAL',
+              target_minutes: 600,
+              period: 'WEEKLY',
+            });
+          }
+          const dueTime = parsed.dueTime || addMinutesToHHMM(nowHHMM, voiceTarget === 'action' ? 45 : 60);
+          const fromTime = subtractMinutesFromHHMM(dueTime, voiceTarget === 'action' ? 30 : 45);
+          const taskTitle =
+            voiceTarget === 'action' && !/^action:/i.test(activeText)
+              ? `Action: ${activeText}`
+              : activeText;
+          const id = await createTask({
+            track_id: trackId,
+            title: taskTitle,
+            scheduled_date: saveDate,
+            from_time: fromTime,
+            to_time: dueTime,
+            visible_from_time: subtractMinutesFromHHMM(fromTime, 15),
+            due_time: dueTime,
+            pre_alert_minutes: 15,
+            task_type: 'NORMAL',
+            priority: voiceTarget === 'action' ? 2 : 1,
+            pin_to_widget: 1,
+          });
+          await scheduleTaskWindowReminder(
+            {
+              id,
+              title: taskTitle,
+              scheduled_date: saveDate,
+              from_time: fromTime,
+              to_time: dueTime,
+              pre_alert_minutes: 15,
+            },
+            settings
+          ).catch(() => {});
+        } else {
+          await createVoiceNote({
+            title: activeText.slice(0, 32) || 'Untitled',
+            content: activeText,
+            raw_text: rawFinal,
+            cleaned_text: cleanedFinal,
+            mode: 'FULL',
+          });
+        }
       }
 
       await cycleSmileyWidgetInteraction(true);
@@ -344,7 +452,9 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
   const frostedBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
   const pillBg = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.06)';
   const stickyMeta = getPaperColorMeta(stickyColor);
-  const liveMicDisplay = mergeCommittedAndInterim(committedRef.current || text, interimText);
+  const voiceBaseText = showOriginal ? rawVoiceText || text : cleanedVoiceText || text;
+  const liveMicDisplay = mergeCommittedAndInterim(voiceBaseText, interimText);
+  const hasCleanedDiff = Boolean(rawVoiceText && cleanedVoiceText && rawVoiceText !== cleanedVoiceText);
   const activeModeMeta = OVERLAY_MODES.find((m) => m.id === mode) || OVERLAY_MODES[0];
 
   return (
@@ -489,6 +599,64 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
                   {voiceLang === 'auto' && detectedLang ? ` · ${detectedLang}` : ''}
                 </Text>
               </View>
+              {hasCleanedDiff ? (
+                <TouchableOpacity
+                  onPress={() => setShowOriginal((p) => !p)}
+                  style={[
+                    styles.miniChip,
+                    {
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      backgroundColor: showOriginal ? theme.trackBg : 'rgba(16,185,129,0.2)',
+                      borderWidth: 1,
+                      borderColor: showOriginal ? frostedBorder : '#10B981',
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 9.5, fontWeight: '800', color: showOriginal ? theme.text : '#10B981' }}>
+                    {showOriginal ? 'Original' : 'Polished'}
+                  </Text>
+                </TouchableOpacity>
+              ) : detectedIntent ? (
+                <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#10B981' }}>
+                  {detectedIntent}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Quick Destination Selector: Task | Action Item | Reminder | Voice Note */}
+            <View style={{ flexDirection: 'row', gap: 5, marginBottom: 6 }}>
+              {[
+                { id: 'task', label: 'Task' },
+                { id: 'action', label: 'Action Item' },
+                { id: 'reminder', label: 'Reminder' },
+                { id: 'note', label: 'Voice Note' },
+              ].map((vt) => {
+                const sel = voiceTarget === vt.id;
+                return (
+                  <TouchableOpacity
+                    key={vt.id}
+                    onPress={() => {
+                      voiceTargetManualRef.current = true;
+                      setVoiceTarget(vt.id);
+                    }}
+                    style={[
+                      styles.miniChip,
+                      {
+                        flex: 1,
+                        alignItems: 'center',
+                        paddingVertical: 4,
+                        paddingHorizontal: 4,
+                        backgroundColor: sel ? '#10B981' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)',
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: sel ? '#FFFFFF' : theme.text }} numberOfLines={1}>
+                      {vt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {/* Quick Language Chips (Auto Any Language / English / Tamil / Hindi) */}
@@ -521,6 +689,12 @@ function QuickWidgetOverlayInner({ initialMode = 'task', initialOpenDropdown = t
               value={liveMicDisplay}
               onChangeText={(val) => {
                 committedRef.current = val;
+                rawCommittedRef.current = val;
+                if (showOriginal) {
+                  setRawVoiceText(val);
+                } else {
+                  setCleanedVoiceText(val);
+                }
                 setText(val);
               }}
               placeholder="Speak in any language (Auto-Detect) or type..."

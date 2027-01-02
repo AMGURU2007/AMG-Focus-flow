@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
@@ -33,7 +33,7 @@ import {
 import {
   VOICE_LANGUAGE_MODES,
   activateVoiceKeepAwake,
-  commitFinalChunk,
+  commitFinalChunkDetailed,
   createVoiceSessionController,
   deactivateVoiceKeepAwake,
   isNativeSpeechAvailable,
@@ -78,7 +78,7 @@ const THINKING_FRAMEWORKS = [
 ];
 
 function LiveAudioBars({ level, active, color, mutedColor }) {
-  const anims = useRef(BAR_WEIGHTS.map(() => new Animated.Value(0.18))).current;
+  const [anims] = useState(() => BAR_WEIGHTS.map(() => new Animated.Value(0.18)));
 
   useEffect(() => {
     anims.forEach((anim, idx) => {
@@ -149,15 +149,15 @@ export default function NotesScreen({ navigation }) {
   const [statusNotice, setStatusNotice] = useState('');
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
+  const [rawText, setRawText] = useState('');
+  const [cleanedText, setCleanedText] = useState('');
+  const [showOriginalText, setShowOriginalText] = useState(false);
 
   const nativeSpeechReady = isNativeSpeechAvailable();
   const activeNote = voiceNotes[pageIndex] || null;
 
   const noteInputRef = useRef(null);
-  const controllerRef = useRef(null);
-  if (!controllerRef.current) {
-    controllerRef.current = createVoiceSessionController();
-  }
+  const [controller] = useState(() => createVoiceSessionController());
 
   const didAutoInitRef = useRef(false);
   const didAutoStartRef = useRef(false);
@@ -165,19 +165,23 @@ export default function NotesScreen({ navigation }) {
   const activeNoteRef = useRef(activeNote);
   const draftTitleRef = useRef(draftTitle);
   const committedRef = useRef('');
+  const rawRef = useRef('');
   const translateTargetRef = useRef(translateTarget);
   const keepBothRef = useRef(keepBothLangs);
   const detectedLangRef = useRef(detectedLang);
   const meteringActiveRef = useRef(false);
   const noticeTimerRef = useRef(null);
 
-  modeRef.current = mode;
-  activeNoteRef.current = activeNote;
-  draftTitleRef.current = draftTitle;
-  committedRef.current = committedText;
-  translateTargetRef.current = translateTarget;
-  keepBothRef.current = keepBothLangs;
-  detectedLangRef.current = detectedLang;
+  useEffect(() => {
+    modeRef.current = mode;
+    activeNoteRef.current = activeNote;
+    draftTitleRef.current = draftTitle;
+    committedRef.current = committedText;
+    rawRef.current = rawText;
+    translateTargetRef.current = translateTarget;
+    keepBothRef.current = keepBothLangs;
+    detectedLangRef.current = detectedLang;
+  }, [mode, activeNote, draftTitle, committedText, rawText, translateTarget, keepBothLangs, detectedLang]);
 
   // Real microphone metering fallback for Expo Go
   const audioRecorder = useAudioRecorder({
@@ -196,42 +200,58 @@ export default function NotesScreen({ navigation }) {
     }
   }, [voiceNotes.length, addVoiceNotePage]);
 
-  // Sync draft state when switching pages
-  useEffect(() => {
+  // Sync draft state when switching pages (adjusted during render to avoid cascading effects)
+  const activeNoteId = activeNote?.id ?? null;
+  const [prevNoteId, setPrevNoteId] = useState(activeNoteId);
+  if (activeNoteId !== prevNoteId) {
+    setPrevNoteId(activeNoteId);
     if (!activeNote) {
       setDraftTitle('Untitled');
       setCommittedText('');
+      setRawText('');
+      setCleanedText('');
+      setShowOriginalText(false);
       setLiveInterimText('');
       setUndoStack([]);
       setRedoStack([]);
-      return;
+    } else {
+      setDraftTitle(activeNote.title || 'Untitled');
+      setCommittedText(activeNote.content || '');
+      setRawText(activeNote.raw_text || '');
+      setCleanedText(activeNote.cleaned_text || activeNote.content || '');
+      setShowOriginalText(false);
+      setLiveInterimText('');
+      setMode(activeNote.mode === 'HINTS' ? 'HINTS' : 'FULL');
+      setUndoStack([]);
+      setRedoStack([]);
     }
-    setDraftTitle(activeNote.title || 'Untitled');
-    setCommittedText(activeNote.content || '');
-    setLiveInterimText('');
-    setMode(activeNote.mode === 'HINTS' ? 'HINTS' : 'FULL');
-    setUndoStack([]);
-    setRedoStack([]);
-  }, [activeNote?.id]);
+  }
 
-  useEffect(() => {
-    if (voiceNotes.length > 0 && pageIndex >= voiceNotes.length) {
-      setPageIndex(voiceNotes.length - 1);
-    }
-  }, [voiceNotes.length, pageIndex]);
+  if (voiceNotes.length > 0 && pageIndex >= voiceNotes.length) {
+    setPageIndex(voiceNotes.length - 1);
+  }
+
+  const showNotice = useCallback((msg) => {
+    setStatusNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setStatusNotice(''), 2600);
+  }, []);
 
   // Live Expo Go audio metering level
   useEffect(() => {
-    if (!meteringActiveRef.current || !isListening) return;
+    if (!meteringActiveRef.current || !isListening) return undefined;
     if (recorderState?.metering != null) {
-      setAudioLevel(normalizeAudioMetering(recorderState.metering));
+      const lvl = normalizeAudioMetering(recorderState.metering);
+      const id = setTimeout(() => setAudioLevel(lvl), 0);
+      return () => clearTimeout(id);
     }
+    return undefined;
   }, [recorderState?.metering, isListening]);
 
   // Attach continuous native speech listeners with 250ms auto-restart loop
   useEffect(() => {
     if (!nativeSpeechReady) return undefined;
-    const detach = controllerRef.current.attachListeners({
+    const detach = controller.attachListeners({
       onListeningChange: (active) => {
         setIsListening(active);
       },
@@ -267,17 +287,27 @@ export default function NotesScreen({ navigation }) {
           }
         }
         const prev = committedRef.current;
-        const merged = commitFinalChunk(prev, finalOut, modeRef.current);
+        const detailed = commitFinalChunkDetailed(
+          rawRef.current,
+          prev,
+          finalOut,
+          modeRef.current
+        );
         setUndoStack((s) => [...s.slice(-29), prev]);
         setRedoStack([]);
-        setCommittedText(merged);
-        committedRef.current = merged;
+        rawRef.current = detailed.rawText;
+        committedRef.current = detailed.cleanedText;
+        setRawText(detailed.rawText);
+        setCleanedText(detailed.cleanedText);
+        setCommittedText(detailed.cleanedText);
         setLiveInterimText('');
         const note = activeNoteRef.current;
         if (note) {
           editVoiceNotePage(note.id, {
             title: draftTitleRef.current || 'Untitled',
-            content: merged,
+            content: detailed.cleanedText,
+            raw_text: detailed.rawText,
+            cleaned_text: detailed.cleanedText,
             mode: modeRef.current,
           });
         }
@@ -289,7 +319,7 @@ export default function NotesScreen({ navigation }) {
     return () => {
       detach();
     };
-  }, [nativeSpeechReady, editVoiceNotePage]);
+  }, [nativeSpeechReady, editVoiceNotePage, controller, showNotice]);
 
   // Stop mic cleanly on unmount / navigate away
   useEffect(
@@ -303,17 +333,11 @@ export default function NotesScreen({ navigation }) {
           // ignore
         }
       }
-      controllerRef.current?.stop?.();
+      controller.stop();
       deactivateVoiceKeepAwake();
     },
-    []
+    [] // eslint-disable-line react-hooks/exhaustive-deps
   );
-
-  const showNotice = (msg) => {
-    setStatusNotice(msg);
-    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = setTimeout(() => setStatusNotice(''), 2600);
-  };
 
   const stopMic = async () => {
     if (meteringActiveRef.current) {
@@ -324,7 +348,7 @@ export default function NotesScreen({ navigation }) {
         // ignore
       }
     }
-    await controllerRef.current.stop();
+    await controller.stop();
     setLiveInterimText('');
     setIsListening(false);
     setAudioLevel(0);
@@ -347,7 +371,7 @@ export default function NotesScreen({ navigation }) {
       }
       try {
         setDetectedLang('');
-        const res = await controllerRef.current.start({ lang: voiceLang, micProfile });
+        const res = await controller.start({ lang: voiceLang, micProfile });
         setIsListening(true);
         if (res?.route === 'bluetooth') setActiveRouteLabel('AirPods / BT Mic');
         else if (res?.route === 'far_field') setActiveRouteLabel('Far-Field Call Mic');
@@ -463,7 +487,7 @@ export default function NotesScreen({ navigation }) {
     setVoiceLang(nextLang);
     setDetectedLang('');
     if (isListening && nativeSpeechReady) {
-      await controllerRef.current?.switchLanguage?.(nextLang);
+      await controller.switchLanguage?.(nextLang);
     }
   };
 
@@ -1048,6 +1072,31 @@ export default function NotesScreen({ navigation }) {
                 <Ionicons name="copy-outline" size={15} color={theme.accent} />
               </TouchableOpacity>
               <View style={{ flex: 1 }} />
+              {rawText && cleanedText && rawText !== cleanedText ? (
+                <TouchableOpacity
+                  onPress={() => setShowOriginalText((p) => !p)}
+                  accessibilityLabel="Toggle original or polished transcript"
+                  style={[
+                    styles.toolBtn,
+                    {
+                      paddingHorizontal: 9,
+                      backgroundColor: showOriginalText ? theme.trackBg : 'rgba(16,185,129,0.16)',
+                      borderWidth: 1,
+                      borderColor: showOriginalText ? theme.accentBorderRecessed : '#10B981',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '800',
+                      color: showOriginalText ? theme.text : '#10B981',
+                    }}
+                  >
+                    {showOriginalText ? 'Original' : 'Polished'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 onPress={handleDeletePage}
                 accessibilityLabel="Delete page"
@@ -1075,8 +1124,15 @@ export default function NotesScreen({ navigation }) {
 
             <TextInput
               ref={noteInputRef}
-              value={displayedContent}
-              onChangeText={handleManualBodyChange}
+              value={showOriginalText && rawText ? rawText : displayedContent}
+              onChangeText={(val) => {
+                if (showOriginalText) {
+                  setRawText(val);
+                  if (activeNote) editVoiceNotePage(activeNote.id, { raw_text: val });
+                } else {
+                  handleManualBodyChange(val);
+                }
+              }}
               placeholder="Start typing or tap the Mic button to dictate directly into this note..."
               placeholderTextColor={theme.textSoft}
               multiline
