@@ -1,10 +1,10 @@
 /**
- * Optional JS wrapper for the local `LiteRtLm` Expo native module.
+ * Optional JS wrapper for the local pure-Java `LiteRtLm` native module.
  * Safe in Expo Go and core builds: never throws if native code is absent.
  */
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { NativeModules } from 'react-native';
 
-const nativeLiteRtLm = requireOptionalNativeModule('LiteRtLm');
+const nativeLiteRtLm = NativeModules?.LiteRtLm || null;
 
 export function isLiteRtLmAvailable() {
   return Boolean(
